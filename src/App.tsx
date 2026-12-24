@@ -1,0 +1,263 @@
+import { Alert, Button, Container, Group, NativeSelect, Paper, Stack, Tabs, Text, Title } from '@mantine/core';
+import { modals } from '@mantine/modals';
+import { IconChartPie, IconCopy, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import Backup from './components/Backup';
+import Compare from './components/Compare';
+import CsvImport from './components/CsvImport';
+import Disclaimer from './components/Disclaimer';
+import HoldingsTable from './components/HoldingsTable';
+import MarketData from './components/MarketData';
+import { askName } from './components/NameForm';
+import PlanView from './components/PlanView';
+import Summary from './components/Summary';
+import ThemeToggle from './components/ThemeToggle';
+import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './lib/portfolio';
+import type { Category } from './lib/categories';
+import { applyMarket, applyToPortfolios, loadCache, sizeToTarget } from './lib/market';
+import { loadData, parseData, saveData, STORAGE_KEY } from './lib/storage';
+import type { Portfolio, PortfolioKind } from './lib/types';
+
+// The chart library is large, so it loads only when a chart view is opened.
+const Projections = lazy(() => import('./components/Projections'));
+const IncomeCalendar = lazy(() => import('./components/IncomeCalendar'));
+
+const initial = loadData();
+
+export default function App() {
+  const [data, setData] = useState(initial.data);
+  const [activeId, setActiveId] = useState(data.portfolios[0]?.id);
+  const [tab, setTab] = useState<string | null>('portfolio');
+  const [warning, setWarning] = useState(initial.warning);
+
+  useEffect(() => {
+    const error = saveData(data);
+    if (error) setWarning(error);
+  }, [data]);
+
+  // Keep two open tabs from overwriting each other.
+  useEffect(() => {
+    const sync = (e: StorageEvent) => {
+      if (e.key !== STORAGE_KEY || !e.newValue || e.newValue === JSON.stringify(data)) return;
+      try {
+        setData(parseData(e.newValue));
+      } catch {
+        /* ignore an unreadable write from elsewhere */
+      }
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [data]);
+
+  const active = data.portfolios.find((p) => p.id === activeId) ?? data.portfolios[0];
+
+  function update(change: (p: Portfolio) => Portfolio) {
+    setData((d) => ({
+      ...d,
+      portfolios: d.portfolios.map((p) =>
+        p.id === active.id ? { ...change(p), updatedAt: new Date().toISOString() } : p,
+      ),
+    }));
+  }
+
+  function create(kind: PortfolioKind, copyFrom?: Portfolio) {
+    askName('New portfolio', copyFrom ? `${copyFrom.name} (idea)` : 'New idea', (name) => {
+      const p = newPortfolio(name, kind);
+      if (copyFrom) p.holdings = copyFrom.holdings.map((h) => ({ ...h }));
+      setData((d) => ({ ...d, portfolios: [...d.portfolios, p] }));
+      setActiveId(p.id);
+    });
+  }
+
+  function setCategory(symbol: string, category: Category | undefined) {
+    // A symbol means the same thing in every portfolio.
+    setData((d) => ({
+      ...d,
+      portfolios: d.portfolios.map((p) => ({
+        ...p,
+        holdings: p.holdings.map((h) => (h.symbol === symbol ? { ...h, category } : h)),
+      })),
+    }));
+  }
+
+  function createFromPlan(picks: { symbol: string; category: Category; amount: number; price?: number }[]) {
+    askName('New portfolio from plan', 'Suggested mix', (name) => {
+      const p = newPortfolio(name, 'potential');
+      const cache = loadCache();
+      p.holdings = picks.map(({ symbol, category, amount, price }) => {
+        const cash = symbol === 'SPAXX';
+        const holding = { id: newId(), symbol, category, shares: 0, targetAmount: amount, price, ...(cash && { cash }) };
+        return applyMarket(sizeToTarget(holding), cache[symbol]);
+      });
+      setData((d) => ({ ...d, portfolios: [...d.portfolios, p] }));
+      setActiveId(p.id);
+      setTab('portfolio');
+    });
+  }
+
+  function rename() {
+    askName('Rename portfolio', active.name, (name) => update((p) => ({ ...p, name })));
+  }
+
+  function remove() {
+    const { id, name } = active;
+    modals.openConfirmModal({
+      title: 'Delete portfolio?',
+      children: <Text size="sm">This deletes "{name}" and its holdings.</Text>,
+      labels: { confirm: 'Delete', cancel: 'Cancel' },
+      confirmProps: { color: 'red' },
+      onConfirm: () => setData((d) => ({ ...d, portfolios: d.portfolios.filter((p) => p.id !== id) })),
+    });
+  }
+
+  const summary = active && summarize(active.holdings);
+
+  return (
+    <Container size="lg" py="lg">
+      <Stack gap="lg">
+        <Group justify="space-between" component="header">
+          <Group gap="xs">
+            <IconChartPie size={32} color="var(--mantine-primary-color-filled)" aria-hidden />
+            <Title order={1} size="h2">
+              Portfolio Analyzer
+            </Title>
+          </Group>
+          <ThemeToggle />
+        </Group>
+
+        <Disclaimer />
+        {warning && <Alert color="red">{warning}</Alert>}
+
+        <Paper p="md">
+          <Group align="flex-end">
+            {active && (
+              <NativeSelect
+                label="Portfolio"
+                miw={220}
+                value={active.id}
+                onChange={(e) => setActiveId(e.currentTarget.value)}
+                data={data.portfolios.map((p) => ({ value: p.id, label: `${p.name} (${p.kind})` }))}
+              />
+            )}
+            <Button onClick={() => create('potential')} leftSection={<IconPlus size={16} />}>
+              New potential portfolio
+            </Button>
+            {active && (
+              <>
+                <Button variant="default" onClick={() => create('potential', active)} leftSection={<IconCopy size={16} />}>
+                  Copy as potential
+                </Button>
+                <Button variant="default" onClick={rename} leftSection={<IconPencil size={16} />}>
+                  Rename
+                </Button>
+                <Button variant="subtle" color="red" onClick={remove} leftSection={<IconTrash size={16} />}>
+                  Delete
+                </Button>
+              </>
+            )}
+            {!data.portfolios.some((p) => p.kind === 'current') && (
+              <Button variant="default" onClick={() => create('current')}>
+                New current portfolio
+              </Button>
+            )}
+          </Group>
+        </Paper>
+
+        <Tabs value={tab} onChange={setTab}>
+          <Tabs.List mb="lg">
+            <Tabs.Tab value="portfolio">Portfolio</Tabs.Tab>
+            <Tabs.Tab value="plan">Plan</Tabs.Tab>
+            <Tabs.Tab value="projections">Projections</Tabs.Tab>
+            <Tabs.Tab value="calendar">Income calendar</Tabs.Tab>
+            <Tabs.Tab value="compare">Compare</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="plan">
+            {active && (
+              <PlanView
+                profile={data.profile ?? {}}
+                portfolio={active}
+                allHoldings={data.portfolios.flatMap((p) => p.holdings)}
+                cache={loadCache()}
+                onProfile={(profile) => setData((d) => ({ ...d, profile }))}
+                onCategory={setCategory}
+                onCreate={createFromPlan}
+              />
+            )}
+          </Tabs.Panel>
+          <Tabs.Panel value="projections">
+            <Suspense fallback={<Text>Loading…</Text>}>
+            {tab === 'projections' && summary && (
+              <Projections
+                value={summary.value}
+                income={summary.income}
+                monthly={data.profile?.monthly ?? 0}
+                onMonthly={(monthly) => setData((d) => ({ ...d, profile: { ...d.profile, monthly } }))}
+              />
+            )}
+            </Suspense>
+          </Tabs.Panel>
+          <Tabs.Panel value="calendar">
+            <Suspense fallback={<Text>Loading…</Text>}>
+              {tab === 'calendar' && active && <IncomeCalendar holdings={active.holdings} cache={loadCache()} />}
+            </Suspense>
+          </Tabs.Panel>
+          <Tabs.Panel value="compare">
+            {active && <Compare portfolios={data.portfolios} activeId={active.id} monthly={data.profile?.monthly ?? 0} />}
+          </Tabs.Panel>
+          <Tabs.Panel value="portfolio">
+            <Stack gap="lg">
+        {active && summary && (
+          <Stack gap="lg" key={active.id}>
+            <Summary summary={summary} />
+            {(summary.missingPrice > 0 || summary.missingDividend > 0) && (
+              <Alert color="blue" variant="light">
+                Totals are incomplete. Holdings missing a price: {summary.missingPrice}. Missing a dividend:{' '}
+                {summary.missingDividend}. Use Update prices and dividends below (about 25 symbols a
+                day), import a file with estimated annual income, or type the figures. Enter 0 for holdings that pay
+                none, and a yield for cash.
+              </Alert>
+            )}
+            <HoldingsTable
+              holdings={active.holdings}
+              onAdd={(h) => update((p) => ({ ...p, holdings: addHoldings(p.holdings, [h]) }))}
+              onChange={(h) => update((p) => ({ ...p, holdings: p.holdings.map((x) => (x.id === h.id ? h : x)) }))}
+              onRemove={(id) => update((p) => ({ ...p, holdings: p.holdings.filter((x) => x.id !== id) }))}
+            />
+            <CsvImport
+              hasHoldings={active.holdings.length > 0}
+              onImport={(imported, mode) =>
+                update((p) => {
+                  const cache = loadCache();
+                  const holdings = prepareImport(imported, p.holdings, new Date().toISOString().slice(0, 10)).map((h) =>
+                    applyMarket(h, cache[h.symbol]),
+                  );
+                  return { ...p, holdings: mode === 'replace' ? holdings : addHoldings(p.holdings, holdings) };
+                })
+              }
+            />
+          </Stack>
+        )}
+
+        {active && (
+          // Outside the keyed block so a running lookup survives switching portfolios.
+          <MarketData
+            holdings={active.holdings}
+            onData={(cache) => setData((d) => ({ ...d, portfolios: applyToPortfolios(d.portfolios, cache) }))}
+          />
+        )}
+
+            </Stack>
+          </Tabs.Panel>
+        </Tabs>
+
+        <Backup
+          data={data}
+          onRestore={(d) => {
+            setData(d);
+            setActiveId(d.portfolios[0]?.id);
+          }}
+        />
+      </Stack>
+    </Container>
+  );
+}

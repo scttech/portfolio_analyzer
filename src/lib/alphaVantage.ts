@@ -1,0 +1,78 @@
+export interface Payment {
+  exDate: string;
+  payDate?: string;
+  amount: number;
+}
+
+export interface Quote {
+  price: number;
+  /** Trading day the price is from. */
+  asOf: string;
+}
+
+/** The service refused because of its daily or per-second limit. */
+export class LimitError extends Error {}
+export class ApiError extends Error {}
+
+type Json = Record<string, unknown>;
+
+/** Alpha Vantage uses a hyphen for share classes: BRK.B -> BRK-B. */
+export const apiSymbol = (symbol: string) => symbol.replace(/[./]([A-Z])$/, '-$1');
+
+/** The service reports problems as a message in a successful response. */
+export function checkResponse(json: Json, apiKey: string): Json {
+  const raw = json['Information'] ?? json['Note'] ?? json['Error Message'];
+  if (typeof raw !== 'string') return json;
+  // Its messages can quote the key back; never show it.
+  const message = apiKey ? raw.split(apiKey).join('(your key)') : raw;
+  if (/rate limit|requests per day|per second|call frequency|sparingly/i.test(message)) {
+    throw new LimitError(message);
+  }
+  throw new ApiError(message);
+}
+
+export function readQuote(json: Json): Quote | undefined {
+  const q = json['Global Quote'] as Record<string, string> | undefined;
+  const price = Number(q?.['05. price']);
+  const asOf = q?.['07. latest trading day'];
+  return price > 0 && asOf ? { price, asOf } : undefined;
+}
+
+export function readDividends(json: Json): Payment[] {
+  const data = json['data'];
+  if (!Array.isArray(data)) throw new ApiError('Unexpected dividend response.');
+  return data.flatMap((d: Record<string, string>) => {
+    const amount = Number(d.amount);
+    if (!(amount > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(d.ex_dividend_date)) return [];
+    const payDate = /^\d{4}-\d{2}-\d{2}$/.test(d.payment_date) ? d.payment_date : undefined;
+    return [{ exDate: d.ex_dividend_date, payDate, amount }];
+  });
+}
+
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+export function yearsBefore(now: Date, years: number) {
+  const d = new Date(now);
+  d.setUTCFullYear(d.getUTCFullYear() - years);
+  return isoDay(d);
+}
+
+/** Sum of dividends with an ex-date in the past 12 months. */
+export function trailingAnnual(payments: Payment[], now = new Date()) {
+  const from = yearsBefore(now, 1);
+  const to = isoDay(now);
+  const sum = payments.filter((p) => p.exDate > from && p.exDate <= to).reduce((s, p) => s + p.amount, 0);
+  return Number(sum.toFixed(6));
+}
+
+export async function request(fn: 'GLOBAL_QUOTE' | 'DIVIDENDS', symbol: string, apiKey: string): Promise<Json> {
+  const params = new URLSearchParams({ function: fn, symbol: apiSymbol(symbol), apikey: apiKey });
+  let response: Response;
+  try {
+    response = await fetch(`https://www.alphavantage.co/query?${params}`);
+  } catch {
+    throw new ApiError('Could not reach Alpha Vantage. Check your connection.');
+  }
+  if (!response.ok) throw new ApiError(`Alpha Vantage returned HTTP ${response.status}.`);
+  return checkResponse(await response.json(), apiKey);
+}

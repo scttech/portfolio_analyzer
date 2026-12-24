@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.env*
+# Keep real brokerage exports and backups out of the public repository
+*.csv
+portfolio-backup*.json

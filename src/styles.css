@@ -1,0 +1,19 @@
+body {
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+/* Keeps columns of figures aligned. */
+.figures {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Chart series colors, checked for color-vision deficiency in both themes. */
+:root {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+}
+:root[data-mantine-color-scheme='dark'] {
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+}

@@ -22,6 +22,8 @@ export interface Profile {
   lumpSum?: number;
   incomeTarget?: number;
   projection?: ProjectionSettings;
+  provider?: 'any' | 'fidelity';
+  approach?: 'replace' | 'swap';
   /** Example fund chosen per category. */
   picks?: Partial<Record<Category, string>>;
 }

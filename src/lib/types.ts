@@ -8,6 +8,8 @@ export interface Holding {
   shares: number;
   /** Chosen by the user; common funds are recognized without it. */
   category?: Category;
+  /** Set when the user says whether this is an individual stock. */
+  stock?: boolean;
   /** Dollars planned for this holding; shares follow the price. */
   targetAmount?: number;
   /** Money market cash: shares is the dollar amount and price is always 1. */

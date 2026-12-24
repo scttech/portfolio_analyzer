@@ -1,8 +1,9 @@
-import { Accordion, Alert, Button, Group, List, NativeSelect, NumberInput, Paper, Progress, Radio, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import { Accordion, Alert, Button, Checkbox, Group, List, NativeSelect, NumberInput, Paper, Progress, Radio, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
 import { lazy, Suspense } from 'react';
 import { money } from '../format';
 import { ACCOUNTS, blendedYield, capitalFor, currentMix, deposit, GOALS, HORIZONS, RISKS, suggest, type Mix, type Profile } from '../lib/allocation';
-import { ASSUMED_YIELD, CATEGORIES, CATEGORY_KEYS, categoryOf, EXAMPLES, type Category } from '../lib/categories';
+import { ASSUMED_YIELD, CATEGORIES, CATEGORY_KEYS, categoryOf, examplesFor, type Category } from '../lib/categories';
+import { isStock, swapStocks } from '../lib/funds';
 import type { MarketCache } from '../lib/market';
 import { trailingAnnual } from '../lib/alphaVantage';
 import type { Holding, Portfolio } from '../lib/types';
@@ -17,7 +18,8 @@ interface Props {
   cache: MarketCache;
   onProfile: (p: Profile) => void;
   onCategory: (symbol: string, category: Category | undefined) => void;
-  onCreate: (picks: { symbol: string; category: Category; amount: number; price?: number }[]) => void;
+  onStock: (symbol: string, stock: boolean) => void;
+  onCreate: (picks: { symbol: string; category: Category; amount: number; price?: number }[], keep: Holding[]) => void;
 }
 
 const QUESTIONS = [
@@ -42,17 +44,23 @@ function known(symbol: string, holdings: Holding[], cache: MarketCache) {
     held.find((h) => h.annualDividend !== undefined)?.annualDividend ??
     (cache[symbol]?.payments ? trailingAnnual(cache[symbol].payments) : undefined);
   const yieldPct = price && annual !== undefined ? (annual / price) * 100 : undefined;
-  return { price: price ?? (EXAMPLES.cash[0] === symbol ? 1 : undefined), yieldPct };
+  return { price: price ?? (symbol === 'SPAXX' ? 1 : undefined), yieldPct };
 }
 
-export default function PlanView({ profile, portfolio, allHoldings, cache, onProfile, onCategory, onCreate }: Props) {
+export default function PlanView({ profile, portfolio, allHoldings, cache, onProfile, onCategory, onStock, onCreate }: Props) {
   const set = (patch: Partial<Profile>) => onProfile({ ...profile, ...patch });
   const result = suggest(profile);
   const current = currentMix(portfolio.holdings);
   const unassignedCount = portfolio.holdings.filter((h) => !categoryOf(h)).length;
   const sorted = [...portfolio.holdings].sort((a, b) => Number(!!categoryOf(a)) - Number(!!categoryOf(b)));
 
-  const pick = (k: Category) => profile.picks?.[k] ?? EXAMPLES[k][0];
+  const provider = profile.provider ?? 'any';
+  const swap = profile.approach === 'swap';
+  const pick = (k: Category) => {
+    const options = examplesFor(k, provider);
+    const chosen = profile.picks?.[k];
+    return chosen && options.includes(chosen) ? chosen : options[0];
+  };
   const info = Object.fromEntries(CATEGORY_KEYS.map((k) => [k, known(pick(k), allHoldings, cache)])) as Record<
     Category,
     ReturnType<typeof known>
@@ -62,6 +70,7 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
   const newMoney = profile.lumpSum || profile.monthly || 0;
   const split = result && deposit(newMoney, current.values, result.mix);
   const planTotal = current.total + current.unassigned + (profile.lumpSum ?? 0);
+  const moved = result && swap ? swapStocks(portfolio.holdings, result.mix, profile.lumpSum) : undefined;
   const yieldPct = result && blendedYield(result.mix, yields);
   const needed = profile.incomeTarget && yieldPct ? capitalFor(profile.incomeTarget, yieldPct) : undefined;
   const neededIfLower = profile.incomeTarget && yieldPct ? capitalFor(profile.incomeTarget, yieldPct - 1) : undefined;
@@ -87,6 +96,27 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
               </Group>
             </Radio.Group>
           ))}
+          <Radio.Group
+            label="Which funds should the examples favor?"
+            value={provider}
+            // Switching starts again from that list's first choices.
+            onChange={(v) => set({ provider: v as Profile['provider'], picks: undefined })}
+          >
+            <Group mt={6}>
+              <Radio value="any" label="Any provider" />
+              <Radio value="fidelity" label="Fidelity ETFs" />
+            </Group>
+          </Radio.Group>
+          <Radio.Group
+            label="How should a potential portfolio be built?"
+            value={profile.approach ?? 'replace'}
+            onChange={(v) => set({ approach: v as Profile['approach'] })}
+          >
+            <Group mt={6}>
+              <Radio value="replace" label="Replace everything with the example funds" />
+              <Radio value="swap" label="Keep my funds, move individual stocks into ETFs" />
+            </Group>
+          </Radio.Group>
           <SimpleGrid cols={{ base: 1, sm: 3 }}>
             {AMOUNTS.map(([key, label]) => (
               <NumberInput
@@ -138,6 +168,7 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
                     <Table.Th>Category</Table.Th>
                     <Table.Th w={220}>Suggested / yours now</Table.Th>
                     <Table.Th ta="right">{newMoney ? `Next ${money(newMoney)}` : 'Next deposit'}</Table.Th>
+                    {swap && <Table.Th ta="right">From stocks</Table.Th>}
                     <Table.Th>Example fund</Table.Th>
                     <Table.Th ta="right">Yield</Table.Th>
                   </Table.Tr>
@@ -156,11 +187,12 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
                           </Text>
                         </Table.Td>
                         <Table.Td ta="right">{newMoney ? money(split[k]) : '—'}</Table.Td>
+                        {moved && <Table.Td ta="right">{money(moved.amounts[k])}</Table.Td>}
                         <Table.Td>
                           <NativeSelect
                             aria-label={`Example fund for ${CATEGORIES[k]}`}
                             value={pick(k)}
-                            data={EXAMPLES[k]}
+                            data={examplesFor(k, provider)}
                             onChange={(e) => set({ picks: { ...profile.picks, [k]: e.currentTarget.value } })}
                           />
                         </Table.Td>
@@ -178,29 +210,49 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
             </Table.ScrollContainer>
             <Text size="sm" c="dimmed" mt="xs">
               Example funds are common starting points, not recommendations. Check their costs and holdings yourself.
+              {provider === 'fidelity' &&
+                ' FELC, FENI and FBND are actively managed and can cost more than index funds. Fidelity has no total US market ETF.'}
               {current.unassigned > 0 && ` ${money(current.unassigned)} in holdings without a category is left out of "now".`}
               {current.unpriced > 0 && ` Holdings without a price are left out: ${current.unpriced}.`}
             </Text>
+            {moved && (
+              <Alert color="blue" mt="md" title={`Individual stocks: ${moved.stocks.length}`}>
+                <Text size="sm">
+                  Worth {money(moved.value)} and paying {money(moved.income)} a year. The potential portfolio sells them
+                  and keeps your {moved.keep.length - moved.unpriced} other holdings.
+                  {moved.unpriced > 0 && ` Stocks without a price are kept: ${moved.unpriced}.`}
+                </Text>
+                <Text size="sm" mt="xs">
+                  Estimated gain on these stocks: {money(moved.gain)}
+                  {moved.noCost > 0 && ` (no cost basis for ${moved.noCost})`}.
+                  {profile.account !== 'sheltered' &&
+                    ' In a taxable account, selling at a gain can mean a tax bill. Check before acting.'}
+                </Text>
+              </Alert>
+            )}
             <Group mt="md">
               <Button
                 disabled={planTotal <= 0}
                 onClick={() =>
                   onCreate(
-                    CATEGORY_KEYS.filter((k) => result.mix[k] > 0).map((k) => ({
+                    CATEGORY_KEYS.map((k) => ({
                       symbol: pick(k),
                       category: k,
-                      amount: (planTotal * result.mix[k]) / 100,
+                      amount: moved ? moved.amounts[k] : (planTotal * result.mix[k]) / 100,
                       price: info[k].price,
-                    })),
+                    })).filter((x) => x.amount >= 1),
+                    moved?.keep ?? [],
                   )
                 }
               >
                 Create potential portfolio
               </Button>
               <Text size="sm">
-                {planTotal > 0
-                  ? `Invests ${money(planTotal)}: your portfolio plus any extra cash.`
-                  : 'Add holdings or extra cash first.'}
+                {planTotal <= 0
+                  ? 'Add holdings or extra cash first.'
+                  : moved
+                    ? `Moves ${money(moved.value + (profile.lumpSum ?? 0))} into ETFs: stock value plus any extra cash.`
+                    : `Invests ${money(planTotal)}: your portfolio plus any extra cash.`}
               </Text>
             </Group>
           </Paper>
@@ -229,6 +281,29 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
       )}
 
       <Accordion variant="contained">
+        <Accordion.Item value="stocks">
+          <Accordion.Control>Individual stocks ({portfolio.holdings.filter(isStock).length})</Accordion.Control>
+          <Accordion.Panel>
+            <Text size="sm" c="dimmed" mb="sm">
+              Checked holdings are treated as individual stocks. This is a guess from the symbol and name, so correct any
+              that are wrong.
+            </Text>
+            <SimpleGrid cols={{ base: 2, xs: 3, md: 5 }}>
+              {[...portfolio.holdings]
+                .filter((h) => !h.cash)
+                .sort((a, b) => a.symbol.localeCompare(b.symbol))
+                .map((h) => (
+                  <Checkbox
+                    key={h.id}
+                    label={h.symbol}
+                    title={h.name}
+                    checked={isStock(h)}
+                    onChange={(e) => onStock(h.symbol, e.currentTarget.checked)}
+                  />
+                ))}
+            </SimpleGrid>
+          </Accordion.Panel>
+        </Accordion.Item>
         <Accordion.Item value="categories">
           <Accordion.Control>
             Holding categories{unassignedCount > 0 && ` (without a category: ${unassignedCount})`}

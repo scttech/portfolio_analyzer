@@ -16,7 +16,7 @@ import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './li
 import type { Category } from './lib/categories';
 import { applyMarket, applyToPortfolios, loadCache, sizeToTarget } from './lib/market';
 import { loadData, parseData, saveData, STORAGE_KEY } from './lib/storage';
-import type { Portfolio, PortfolioKind } from './lib/types';
+import type { Holding, Portfolio, PortfolioKind } from './lib/types';
 
 // The chart library is large, so it loads only when a chart view is opened.
 const Projections = lazy(() => import('./components/Projections'));
@@ -80,15 +80,33 @@ export default function App() {
     }));
   }
 
-  function createFromPlan(picks: { symbol: string; category: Category; amount: number; price?: number }[]) {
-    askName('New portfolio from plan', 'Suggested mix', (name) => {
+  function setStock(symbol: string, stock: boolean) {
+    setData((d) => ({
+      ...d,
+      portfolios: d.portfolios.map((p) => ({
+        ...p,
+        holdings: p.holdings.map((h) => (h.symbol === symbol ? { ...h, stock } : h)),
+      })),
+    }));
+  }
+
+  function createFromPlan(
+    picks: { symbol: string; category: Category; amount: number; price?: number }[],
+    keep: Holding[],
+  ) {
+    askName('New portfolio from plan', keep.length ? 'ETF version' : 'Suggested mix', (name) => {
       const p = newPortfolio(name, 'potential');
       const cache = loadCache();
-      p.holdings = picks.map(({ symbol, category, amount, price }) => {
+      const bought = picks.map(({ symbol, category, amount, price }) => {
+        const held = keep.find((h) => h.symbol === symbol);
         const cash = symbol === 'SPAXX';
-        const holding = { id: newId(), symbol, category, shares: 0, targetAmount: amount, price, ...(cash && { cash }) };
+        const holding: Holding = held
+          ? { ...held, targetAmount: held.shares * (held.price ?? 0) + amount }
+          : { id: newId(), symbol, category, shares: 0, targetAmount: amount, price, ...(cash && { cash }) };
         return applyMarket(sizeToTarget(holding), cache[symbol]);
       });
+      const untouched = keep.filter((h) => !picks.some((x) => x.symbol === h.symbol)).map((h) => ({ ...h }));
+      p.holdings = [...untouched, ...bought];
       setData((d) => ({ ...d, portfolios: [...d.portfolios, p] }));
       setActiveId(p.id);
       setTab('portfolio');
@@ -180,6 +198,7 @@ export default function App() {
                 cache={loadCache()}
                 onProfile={(profile) => setData((d) => ({ ...d, profile }))}
                 onCategory={setCategory}
+                onStock={setStock}
                 onCreate={createFromPlan}
               />
             )}

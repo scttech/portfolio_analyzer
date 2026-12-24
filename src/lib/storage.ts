@@ -26,6 +26,7 @@ function isHolding(v: unknown): v is Holding {
     optionalNumber(v.costPerShare) &&
     optionalNumber(v.annualDividend) &&
     optionalBoolean(v.cash) &&
+    optionalBoolean(v.stock) &&
     optionalNumber(v.targetAmount) &&
     (v.category === undefined || CATEGORY_KEYS.some((k) => k === v.category)) &&
     optionalBoolean(v.priceManual) &&

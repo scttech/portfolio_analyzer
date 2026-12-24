@@ -11,9 +11,9 @@ export type Category = keyof typeof CATEGORIES;
 export const CATEGORY_KEYS = Object.keys(CATEGORIES) as Category[];
 
 const BY_CATEGORY: Record<Exclude<Category, 'cash'> | 'cash', string> = {
-  us: 'VTI VOO IVV SPY SPLG SCHB SCHX ITOT QQQ QQQM VUG VTV SCHG VO VB IJH IJR AVUV FXAIX FSKAX FZROX FNILX VFIAX VTSAX SWPPX SWTSX',
-  dividend: 'SCHD VYM VIG DGRO DVY HDV SPYD SPHD NOBL SDY DGRW FDVV JEPI JEPQ DIVO VDIGX',
-  intl: 'VXUS VEA VWO IXUS IEFA IEMG SCHF SCHY SCHE VYMI VIGI IDV FTIHX FSPSX FZILX VTIAX',
+  us: 'VTI VOO IVV SPY SPLG SCHB SCHX ITOT FELC FELG FELV ONEQ QQQ QQQM VUG VTV SCHG VO VB IJH IJR AVUV FXAIX FSKAX FZROX FNILX VFIAX VTSAX SWPPX SWTSX',
+  dividend: 'SCHD VYM VIG DGRO DVY HDV SPYD SPHD NOBL SDY DGRW FDVV FDRR JEPI JEPQ DIVO VDIGX',
+  intl: 'VXUS VEA VWO IXUS IEFA IEMG SCHF SCHY SCHE VYMI VIGI IDV FIDI FENI FTIHX FSPSX FZILX VTIAX',
   reit: 'VNQ SCHH XLRE IYR VNQI O FREL FSRNX',
   bonds: 'BND AGG BNDX SCHZ VGIT VGSH VCIT VCSH TLT IEF SHY LQD HYG TIP VTIP MUB FXNAX FBND VBTLX',
   cash: 'SGOV BIL USFR TFLO',
@@ -21,6 +21,24 @@ const BY_CATEGORY: Record<Exclude<Category, 'cash'> | 'cash', string> = {
 const EXAMPLES_BY_SYMBOL = new Map(
   Object.entries(BY_CATEGORY).flatMap(([c, symbols]) => symbols.split(' ').map((s) => [s, c as Category] as const)),
 );
+
+// "O" is a company (Realty Income), listed above only for its category.
+export const isKnownFund = (symbol: string) => symbol !== 'O' && EXAMPLES_BY_SYMBOL.has(symbol);
+
+/** Fidelity's ETFs by category, plus its money market fund. */
+const FIDELITY: Record<Category, string[]> = {
+  us: ['FELC', 'ONEQ'],
+  dividend: ['FDVV'],
+  intl: ['FIDI', 'FENI'],
+  reit: ['FREL'],
+  bonds: ['FBND'],
+  cash: ['SPAXX'],
+};
+
+export function examplesFor(category: Category, provider: 'any' | 'fidelity' = 'any') {
+  if (provider !== 'fidelity') return EXAMPLES[category];
+  return [...new Set([...FIDELITY[category], ...EXAMPLES[category]])];
+}
 
 /** A few widely held funds to start from. They are examples, not recommendations. */
 export const EXAMPLES: Record<Category, string[]> = {

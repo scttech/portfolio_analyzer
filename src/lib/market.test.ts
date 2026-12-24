@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apiSymbol, ApiError, checkResponse, LimitError, readDividends, readQuote, trailingAnnual } from './alphaVantage';
-import { applyMarket, plan, refresh, type MarketCache } from './market';
+import { applyMarket, mergeCaches, plan, readBackupCache, refresh, type MarketCache } from './market';
 import { mergeHolding } from './portfolio';
 
 const now = new Date('2026-12-24T12:00:00Z');
@@ -89,5 +89,22 @@ describe('market lookup', () => {
     const result = await refresh(jobs, 'K', {}, () => updates++, { send: async () => ({ 'Global Quote': {} }), gapMs: 0 });
     expect(result.unknown).toEqual(['NOPE']);
     expect(updates).toBe(0);
+  });
+});
+
+describe('lookup history in backups', () => {
+  const entry = { price: 10, priceFetchedAt: '2026-12-01', payments: [{ exDate: '2026-11-01', amount: 1 }], dividendsFetchedAt: '2026-12-01' };
+
+  it('round-trips, and accepts older backups without it', () => {
+    expect(readBackupCache(JSON.stringify({ version: 1, market: { AAA: entry } })).AAA).toMatchObject(entry);
+    expect(readBackupCache('{"version":1}')).toEqual({});
+  });
+  it('drops damaged entries', () => {
+    expect(readBackupCache('{"market":{"A":5,"B":{"payments":[null,{"amount":"x"}]}}}')).toEqual({ B: { payments: [] } });
+  });
+  it('keeps the newer of each', () => {
+    const older = { AAA: { ...entry, price: 9, priceFetchedAt: '2026-11-01' } };
+    expect(mergeCaches({ AAA: entry }, older).AAA.price).toBe(10);
+    expect(mergeCaches(older, { AAA: entry }).AAA.price).toBe(10);
   });
 });

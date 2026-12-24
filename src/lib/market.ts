@@ -40,6 +40,49 @@ export function saveCache(cache: MarketCache) {
   }
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const text = (v: unknown) => (typeof v === 'string' ? v : undefined);
+
+/** Reads the lookup history from a backup file, dropping anything damaged. Older backups have none. */
+export function readBackupCache(backup: string): MarketCache {
+  const raw: unknown = JSON.parse(backup);
+  if (!isObject(raw) || !isObject(raw.market)) return {};
+  const cache: MarketCache = {};
+  for (const [symbol, e] of Object.entries(raw.market)) {
+    if (!isObject(e)) continue;
+    const entry: MarketEntry = {};
+    if (typeof e.price === 'number' && e.price > 0) {
+      Object.assign(entry, { price: e.price, priceAsOf: text(e.priceAsOf), priceFetchedAt: text(e.priceFetchedAt) });
+    }
+    if (Array.isArray(e.payments)) {
+      entry.payments = e.payments.filter(
+        (p): p is Payment => isObject(p) && typeof p.exDate === 'string' && typeof p.amount === 'number',
+      );
+      entry.dividendsFetchedAt = text(e.dividendsFetchedAt);
+    }
+    cache[symbol] = entry;
+  }
+  return cache;
+}
+
+/** Keeps whichever price and whichever dividend history was fetched most recently. */
+export function mergeCaches(a: MarketCache, b: MarketCache): MarketCache {
+  const out = { ...a };
+  for (const [symbol, next] of Object.entries(b)) {
+    const merged = { ...out[symbol] };
+    if ((next.priceFetchedAt ?? '') > (merged.priceFetchedAt ?? '')) {
+      const { price, priceAsOf, priceFetchedAt } = next;
+      Object.assign(merged, { price, priceAsOf, priceFetchedAt });
+    }
+    if ((next.dividendsFetchedAt ?? '') > (merged.dividendsFetchedAt ?? '')) {
+      const { payments, dividendsFetchedAt } = next;
+      Object.assign(merged, { payments, dividendsFetchedAt });
+    }
+    out[symbol] = merged;
+  }
+  return out;
+}
+
 export const isFresh = (at: string | undefined, hours: number, now = new Date()) =>
   at !== undefined && now.getTime() - Date.parse(at) < hours * 3_600_000;
 

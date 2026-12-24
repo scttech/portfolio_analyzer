@@ -2,6 +2,7 @@ import { Button, FileButton, Group, Paper, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { IconDownload, IconRestore } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
+import { loadCache, mergeCaches, readBackupCache, saveCache } from '../lib/market';
 import { parseData } from '../lib/storage';
 import type { AppData } from '../lib/types';
 
@@ -10,7 +11,7 @@ export default function Backup({ data, onRestore }: { data: AppData; onRestore: 
   const reset = useRef<() => void>(null);
 
   function download() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ ...data, market: loadCache() }, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = `portfolio-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -21,13 +22,16 @@ export default function Backup({ data, onRestore }: { data: AppData; onRestore: 
   async function restore(file: File | null) {
     if (!file) return;
     try {
-      const restored = parseData(await file.text());
+      const contents = await file.text();
+      const restored = parseData(contents);
+      const history = readBackupCache(contents);
       modals.openConfirmModal({
         title: 'Restore backup?',
         children: <Text size="sm">This replaces every portfolio saved in this browser.</Text>,
         labels: { confirm: 'Restore', cancel: 'Cancel' },
         confirmProps: { color: 'red' },
         onConfirm: () => {
+          saveCache(mergeCaches(loadCache(), history));
           onRestore(restored);
           setMessage('Backup restored.');
         },
@@ -45,6 +49,7 @@ export default function Backup({ data, onRestore }: { data: AppData; onRestore: 
       </Title>
       <Text size="sm" c="dimmed" mb="sm">
         Your data lives only in this browser. Clearing site data erases it, so keep a backup.
+        Backups include saved dividend history, but not your API key.
       </Text>
       <Group>
         <Button variant="light" onClick={download} leftSection={<IconDownload size={16} />}>

@@ -1,10 +1,14 @@
 import { Accordion, Alert, Button, Group, List, NativeSelect, NumberInput, Paper, Progress, Radio, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import { lazy, Suspense } from 'react';
 import { money } from '../format';
 import { ACCOUNTS, blendedYield, capitalFor, currentMix, deposit, GOALS, HORIZONS, RISKS, suggest, type Mix, type Profile } from '../lib/allocation';
 import { ASSUMED_YIELD, CATEGORIES, CATEGORY_KEYS, categoryOf, EXAMPLES, type Category } from '../lib/categories';
 import type { MarketCache } from '../lib/market';
 import { trailingAnnual } from '../lib/alphaVantage';
 import type { Holding, Portfolio } from '../lib/types';
+
+// Loaded on demand with the chart library.
+const MixCharts = lazy(() => import('./MixCharts'));
 
 interface Props {
   profile: Profile;
@@ -117,6 +121,16 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
                 <List.Item key={r}>{r}</List.Item>
               ))}
             </List>
+            <Suspense fallback={<Text mt="md">Loading charts…</Text>}>
+              <MixCharts
+                suggested={result.mix}
+                current={
+                  Object.fromEntries(
+                    CATEGORY_KEYS.map((k) => [k, current.total ? (current.values[k] / current.total) * 100 : 0]),
+                  ) as Mix
+                }
+              />
+            </Suspense>
             <Table.ScrollContainer minWidth={720} mt="md">
               <Table verticalSpacing="sm" className="figures">
                 <Table.Thead>

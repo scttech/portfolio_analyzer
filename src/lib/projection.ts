@@ -11,6 +11,28 @@ export const SCENARIOS: Scenario[] = [
   { name: 'High', priceGrowth: 7, dividendGrowth: 6 },
 ];
 
+export interface ProjectionSettings {
+  years: number;
+  reinvest: boolean;
+  /** Growth rates for Low, Middle and High, in that order. */
+  growth: { priceGrowth: number; dividendGrowth: number }[];
+}
+
+/** Saved settings with defaults for anything absent or damaged, such as in an old backup. */
+export function readSettings(saved?: Partial<ProjectionSettings>) {
+  const rate = (v: unknown, fallback: number) => (typeof v === 'number' && v >= -20 && v <= 30 ? v : fallback);
+  const years = saved?.years;
+  return {
+    years: typeof years === 'number' && years >= 1 && years <= 50 ? Math.round(years) : 20,
+    reinvest: typeof saved?.reinvest === 'boolean' ? saved.reinvest : true,
+    scenarios: SCENARIOS.map((s, i) => ({
+      name: s.name,
+      priceGrowth: rate(saved?.growth?.[i]?.priceGrowth, s.priceGrowth),
+      dividendGrowth: rate(saved?.growth?.[i]?.dividendGrowth, s.dividendGrowth),
+    })),
+  };
+}
+
 export interface ProjectionInput {
   value: number;
   /** Dividend yield today, in percent. */

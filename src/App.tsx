@@ -192,6 +192,8 @@ export default function App() {
                 income={summary.income}
                 monthly={data.profile?.monthly ?? 0}
                 onMonthly={(monthly) => setData((d) => ({ ...d, profile: { ...d.profile, monthly } }))}
+                settings={data.profile?.projection}
+                onSettings={(projection) => setData((d) => ({ ...d, profile: { ...d.profile, projection } }))}
               />
             )}
             </Suspense>

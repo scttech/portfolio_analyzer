@@ -1,23 +1,29 @@
 import { LineChart } from '@mantine/charts';
 import { Alert, Group, NumberInput, Paper, SimpleGrid, Stack, Switch, Table, Text, Title } from '@mantine/core';
-import { useState } from 'react';
 import { money } from '../format';
-import { project, SCENARIOS, type YearPoint } from '../lib/projection';
+import { project, readSettings, SCENARIOS, type ProjectionSettings, type YearPoint } from '../lib/projection';
 
 interface Props {
   value: number;
   income: number;
   monthly: number;
   onMonthly: (n: number | undefined) => void;
+  settings?: ProjectionSettings;
+  onSettings: (s: ProjectionSettings) => void;
 }
 
 const compact = (n: number) => `$${Intl.NumberFormat('en-US', { notation: 'compact' }).format(n)}`;
 const SERIES = SCENARIOS.map((s, i) => ({ name: s.name, color: `var(--series-${i + 1})` }));
 
-export default function Projections({ value, income, monthly, onMonthly }: Props) {
-  const [years, setYears] = useState(20);
-  const [reinvest, setReinvest] = useState(true);
-  const [scenarios, setScenarios] = useState(SCENARIOS);
+export default function Projections({ value, income, monthly, onMonthly, settings, onSettings }: Props) {
+  const { years, reinvest, scenarios } = readSettings(settings);
+  const save = (patch: Partial<ProjectionSettings>) =>
+    onSettings({
+      years,
+      reinvest,
+      growth: scenarios.map(({ priceGrowth, dividendGrowth }) => ({ priceGrowth, dividendGrowth })),
+      ...patch,
+    });
 
   const yieldPct = value > 0 ? (income / value) * 100 : 0;
   const runs = scenarios.map((s) => project({ value, yieldPct, monthly, years, reinvest }, s));
@@ -48,7 +54,7 @@ export default function Projections({ value, income, monthly, onMonthly }: Props
             allowDecimal={false}
             clampBehavior="blur"
             value={years}
-            onChange={(v) => typeof v === 'number' && v >= 1 && setYears(Math.min(v, 50))}
+            onChange={(v) => typeof v === 'number' && v >= 1 && save({ years: Math.min(v, 50) })}
           />
           <NumberInput
             label="Monthly contribution"
@@ -58,7 +64,7 @@ export default function Projections({ value, income, monthly, onMonthly }: Props
             value={monthly || ''}
             onChange={(v) => onMonthly(typeof v === 'number' ? v : undefined)}
           />
-          <Switch label="Reinvest dividends" checked={reinvest} onChange={(e) => setReinvest(e.currentTarget.checked)} mb={8} />
+          <Switch label="Reinvest dividends" checked={reinvest} onChange={(e) => save({ reinvest: e.currentTarget.checked })} mb={8} />
         </Group>
         <SimpleGrid cols={{ base: 1, sm: 3 }}>
           {scenarios.map((s, i) => (
@@ -73,7 +79,7 @@ export default function Projections({ value, income, monthly, onMonthly }: Props
                   value={s[key]}
                   onChange={(v) =>
                     typeof v === 'number' &&
-                    setScenarios((all) => all.map((x, j) => (j === i ? { ...x, [key]: v } : x)))
+                    save({ growth: scenarios.map((x, j) => (j === i ? { ...x, [key]: v } : x)) })
                   }
                 />
               ))}

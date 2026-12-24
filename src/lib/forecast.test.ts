@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { incomeCalendar } from './calendar';
 import { applyMarket, plan } from './market';
-import { project } from './projection';
+import { project, readSettings } from './projection';
+import { parseData } from './storage';
 
 const now = new Date('2026-12-24T12:00:00Z');
 const flat = { name: 'flat', priceGrowth: 0, dividendGrowth: 0 };
@@ -22,6 +23,21 @@ describe('projection', () => {
   it('applies growth', () => {
     const end = project({ ...input, monthly: 0, yieldPct: 0 }, { ...flat, priceGrowth: 10 })[1];
     expect(end.value).toBeCloseTo(1100);
+  });
+});
+
+describe('projection settings', () => {
+  const growth = [{ priceGrowth: -2, dividendGrowth: 1 }];
+
+  it('survive a backup round trip', () => {
+    const backup = JSON.stringify({ version: 1, portfolios: [], profile: { projection: { years: 8, reinvest: false, growth } } });
+    const read = readSettings(parseData(backup).profile?.projection);
+    expect(read).toMatchObject({ years: 8, reinvest: false });
+    expect(read.scenarios[0]).toMatchObject(growth[0]);
+  });
+  it('fall back to defaults when absent or damaged', () => {
+    expect(readSettings()).toMatchObject({ years: 20, reinvest: true });
+    expect(readSettings({ years: 999 }).years).toBe(20);
   });
 });
 

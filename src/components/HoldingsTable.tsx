@@ -1,8 +1,10 @@
-import { ActionIcon, Button, Group, Paper, Table, Text, TextInput, Title } from '@mantine/core';
-import { IconPlus, IconTrash } from '@tabler/icons-react';
+import { ActionIcon, Button, Group, NativeSelect, Paper, Table, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { IconArrowDown, IconArrowsSort, IconArrowUp, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { money, number } from '../format';
 import { cleanSymbol, isMoneyMarket } from '../lib/cash';
+import { CATEGORIES } from '../lib/categories';
+import { categoriesIn, filterHoldings, NO_FILTER, sortHoldings, type Sort, type SortKey } from '../lib/holdingsView';
 import { parseNumber, SYMBOL_PATTERN } from '../lib/csv';
 import { sizeToTarget } from '../lib/market';
 import { newId } from '../lib/portfolio';
@@ -46,10 +48,37 @@ interface Props {
   onRemove: (id: string) => void;
 }
 
+function SortHeader({ column, label, sort, onSort, right }: {
+  column: SortKey;
+  label: string;
+  sort: Sort | undefined;
+  onSort: (s: Sort) => void;
+  right?: boolean;
+}) {
+  const active = sort?.key === column;
+  const Icon = !active ? IconArrowsSort : sort.descending ? IconArrowDown : IconArrowUp;
+  // Text starts A to Z; numbers start with the largest.
+  const descending = active ? !sort.descending : column !== 'symbol';
+  return (
+    <Table.Th ta={right ? 'right' : undefined} aria-sort={!active ? undefined : sort.descending ? 'descending' : 'ascending'}>
+      <UnstyledButton fz="sm" fw={700} onClick={() => onSort({ key: column, descending })}>
+        {label} <Icon size={14} opacity={active ? 1 : 0.4} aria-hidden />
+      </UnstyledButton>
+    </Table.Th>
+  );
+}
+
 export default function HoldingsTable({ holdings, onAdd, onChange, onRemove }: Props) {
   const [symbol, setSymbol] = useState('');
   const [shares, setShares] = useState('');
   const [error, setError] = useState('');
+  const [filter, setFilter] = useState(NO_FILTER);
+  const [sort, setSort] = useState<Sort>();
+
+  const shown = sortHoldings(filterHoldings(holdings, filter), sort);
+  const filtered = filter.text || filter.category || filter.missing;
+  const shownValue = shown.reduce((sum, h) => sum + (h.price ?? 0) * h.shares, 0);
+  const shownIncome = shown.reduce((sum, h) => sum + (h.annualDividend ?? 0) * h.shares, 0);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -62,6 +91,7 @@ export default function HoldingsTable({ holdings, onAdd, onChange, onRemove }: P
     setSymbol('');
     setShares('');
     setError('');
+    setFilter(NO_FILTER); // so the new row is visible
   }
 
   return (
@@ -94,21 +124,67 @@ export default function HoldingsTable({ holdings, onAdd, onChange, onRemove }: P
           No holdings yet. Add one above or import a CSV file.
         </Text>
       ) : (
+        <>
+        <Group align="flex-end" mt="md">
+          <TextInput
+            label="Search"
+            placeholder="Symbol or name"
+            leftSection={<IconSearch size={16} />}
+            value={filter.text}
+            onChange={(e) => setFilter({ ...filter, text: e.currentTarget.value })}
+          />
+          <NativeSelect
+            label="Category"
+            value={filter.category}
+            onChange={(e) => setFilter({ ...filter, category: e.currentTarget.value as typeof filter.category })}
+            data={[
+              { value: '', label: 'All' },
+              ...categoriesIn(holdings).map((k) => ({ value: k, label: k === 'none' ? 'No category' : CATEGORIES[k] })),
+            ]}
+          />
+          <NativeSelect
+            label="Show"
+            value={filter.missing}
+            onChange={(e) => setFilter({ ...filter, missing: e.currentTarget.value as typeof filter.missing })}
+            data={[
+              { value: '', label: 'All holdings' },
+              { value: 'dividend', label: 'Missing a dividend' },
+              { value: 'price', label: 'Missing a price' },
+            ]}
+          />
+          {(filtered || sort) && (
+            <Button
+              variant="subtle"
+              color="gray"
+              onClick={() => {
+                setFilter(NO_FILTER);
+                setSort(undefined);
+              }}
+            >
+              Reset
+            </Button>
+          )}
+        </Group>
+        {filtered && (
+          <Text size="sm" mt="xs" role="status">
+            Showing {shown.length} of {holdings.length}: value {money(shownValue)}, annual income {money(shownIncome)}.
+          </Text>
+        )}
         <Table.ScrollContainer minWidth={760} mt="md">
           <Table striped highlightOnHover verticalSpacing="xs" className="figures">
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Symbol</Table.Th>
+                <SortHeader column="symbol" label="Symbol" sort={sort} onSort={setSort} />
                 {COLUMNS.map(([key, label]) => (
-                  <Table.Th key={key}>{label}</Table.Th>
+                  <SortHeader key={key} column={key} label={label} sort={sort} onSort={setSort} />
                 ))}
-                <Table.Th ta="right">Value</Table.Th>
-                <Table.Th ta="right">Annual income</Table.Th>
+                <SortHeader column="value" label="Value" sort={sort} onSort={setSort} right />
+                <SortHeader column="income" label="Annual income" sort={sort} onSort={setSort} right />
                 <Table.Th />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {holdings.map((h) => (
+              {shown.map((h) => (
                 <Table.Tr key={h.id}>
                   <Table.Th scope="row" title={h.name}>
                     {h.symbol}
@@ -174,6 +250,7 @@ export default function HoldingsTable({ holdings, onAdd, onChange, onRemove }: P
             </Table.Tbody>
           </Table>
         </Table.ScrollContainer>
+        </>
       )}
     </Paper>
   );

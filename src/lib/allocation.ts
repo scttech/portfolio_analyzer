@@ -1,4 +1,5 @@
 import { CATEGORY_KEYS, categoryOf, type Category } from './categories';
+import type { ProjectionSettings } from './projection';
 import type { Holding } from './types';
 
 export const GOALS = {
@@ -20,6 +21,7 @@ export interface Profile {
   monthly?: number;
   lumpSum?: number;
   incomeTarget?: number;
+  projection?: ProjectionSettings;
   /** Example fund chosen per category. */
   picks?: Partial<Record<Category, string>>;
 }

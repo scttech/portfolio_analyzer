@@ -21,3 +21,10 @@ For local development you can instead put it in `.env.local` (ignored by Git):
 Only `npm run dev` reads it; production builds leave it out.
 
 Never commit API keys, brokerage exports or backup files.
+
+## Deploy
+
+Every push to `main` runs the tests, builds and publishes to
+https://scttech.github.io/portfolio_analyzer/
+
+One-time setup on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.

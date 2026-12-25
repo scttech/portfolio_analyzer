@@ -33,6 +33,8 @@ Never commit API keys, brokerage exports or backup files.
 The Compare tab shows two funds side by side: yield, fees, total return, sectors, top holdings and overlap.
 A fund not looked up before costs up to 4 of the day's requests; fund details and history are reused for 30 days.
 
+Compare shows the signals for both funds, and how much of each portfolio's income has them.
+
 ## Dividend growth and cuts
 
 The Dividends tab shows yearly dividends per share for up to ten years, adjusted for splits, and flags cuts.

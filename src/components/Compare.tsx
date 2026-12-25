@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { money } from '../format';
 import { currentMix } from '../lib/allocation';
 import { CATEGORIES, CATEGORY_KEYS } from '../lib/categories';
+import { incomeSignals } from '../lib/incomeSignals';
+import { loadCache } from '../lib/market';
 import { summarize } from '../lib/portfolio';
 import { project, SCENARIOS } from '../lib/projection';
 import type { Portfolio } from '../lib/types';
@@ -21,6 +23,7 @@ export default function Compare({ portfolios, activeId, monthly }: { portfolios:
     );
   }
 
+  const cache = loadCache();
   const describe = (p: Portfolio) => {
     const s = summarize(p.holdings);
     const mix = currentMix(p.holdings);
@@ -32,7 +35,7 @@ export default function Compare({ portfolios, activeId, monthly }: { portfolios:
       { value: s.value, yieldPct: s.value ? (s.income / s.value) * 100 : 0, monthly, years: 10, reinvest: true },
       SCENARIOS[1],
     )[10];
-    return { s, mix, largest, end };
+    return { s, mix, largest, end, signals: incomeSignals(p.holdings, cache) };
   };
   const sides = [describe(a), describe(b)];
   const percent = (n: number | undefined) => (n === undefined ? '—' : `${n.toFixed(1)}%`);
@@ -42,6 +45,10 @@ export default function Compare({ portfolios, activeId, monthly }: { portfolios:
     ['Annual dividend income', ...sides.map((x) => money(x.s.income))],
     ['Monthly average', ...sides.map((x) => money(x.s.income / 12))],
     ['Yield', ...sides.map((x) => percent(x.s.yieldPct))],
+    ['Income with dividend warning signs', ...sides.map((x) => money(x.signals.warning))],
+    ['Income from dividends worth a look', ...sides.map((x) => money(x.signals.watch))],
+    ['Income with no warning signs', ...sides.map((x) => money(x.signals.ok))],
+    ['Income not checked', ...sides.map((x) => money(x.signals.unchecked))],
     ['Holdings', ...[a, b].map((p) => String(p.holdings.length))],
     ['Largest position (not cash)', ...sides.map((x) => (x.largest ? `${x.largest.symbol} ${percent(x.largest.share)}` : '—'))],
     ...CATEGORY_KEYS.map(
@@ -84,7 +91,7 @@ export default function Compare({ portfolios, activeId, monthly }: { portfolios:
       </Table.ScrollContainer>
       <Text size="sm" c="dimmed" mt="sm">
         Projections reinvest dividends and add {money(monthly)} a month. Category shares count only categorized
-        holdings.
+        holdings. Dividend signals use saved history; fetch it on the Dividends tab, one portfolio at a time.
         {incomplete && ' Some holdings lack a price or dividend, so these totals are incomplete.'}
       </Text>
     </Paper>

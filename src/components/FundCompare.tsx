@@ -4,6 +4,7 @@ import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { money } from '../format';
 import DataTable from './DataTable';
+import DividendCheck from './DividendCheck';
 import LimitNote from './LimitNote';
 import SymbolLink from './SymbolLink';
 import { LimitError } from '../lib/alphaVantage';
@@ -12,6 +13,8 @@ import { afterMassive, updateFromMassive } from '../lib/massive';
 import { cleanSymbol, isMoneyMarket } from '../lib/cash';
 import { describeCuts, dividendRecord } from '../lib/dividendGrowth';
 import { KNOWN_SYMBOLS } from '../lib/categories';
+import { isStock } from '../lib/funds';
+import { lookupEarnings, needsEarnings } from '../lib/payout';
 import { annualized, fundSteps, growth, lookupFunds, overlap, summary, worstDrop } from '../lib/fundCompare';
 import { loadCache, mergeCaches, saveCache, type MarketCache } from '../lib/market';
 import type { Holding } from '../lib/types';
@@ -71,13 +74,19 @@ export default function FundCompare({ holdings, onData }: Props) {
   const [a, b] = symbols;
   const cash = symbols.find((s) => s && isMoneyMarket(s));
   const ready = Boolean(a && b && a !== b && !cash);
-  const pending = ready && symbols.some((s) => fundSteps(cache[s]).length > 0);
+  const { key } = loadApiKey();
+  // Only a company has a payout ratio: what you call a stock, or one with no fund data.
+  const isCompany = (s: string, latest: MarketCache) => {
+    const held = holdings.find((h) => h.symbol === s);
+    return held ? isStock(held) : latest[s]?.profile === null && isStock({ id: s, symbol: s, shares: 0 });
+  };
+  const noPayout = (latest: MarketCache) => symbols.filter((s) => isCompany(s, latest) && needsEarnings(latest[s]));
+  const pending = ready && (symbols.some((s) => fundSteps(cache[s]).length > 0) || (Boolean(key) && noPayout(cache).length > 0));
   const estimate = afterMassive(cache, symbols);
   // What Alpha Vantage is still needed for.
-  const requests = ready ? symbols.reduce((n, s) => n + fundSteps(estimate[s]).length, 0) : 0;
+  const requests = ready ? symbols.reduce((n, s) => n + fundSteps(estimate[s]).length, 0) + noPayout(cache).length : 0;
   const massive = loadMassiveKey().key;
   const { remaining } = usage();
-  const { key } = loadApiKey();
 
   const suggestions = [
     ...new Set([...holdings.filter((h) => !h.cash).map((h) => h.symbol), ...KNOWN_SYMBOLS]),
@@ -99,19 +108,19 @@ export default function FundCompare({ holdings, onData }: Props) {
         latest = loadCache();
         setMessage('');
       }
-      const { unknown } = await lookupFunds(
-        key ? symbols : [],
-        key,
-        latest,
-        (next, symbol) => {
-          latest = mergeCaches(loadCache(), next);
-          saveCache(latest);
-          setCache(latest);
-          onData(latest);
-          setMessage(`Looked up ${symbol} (${++done} answers so far)…`);
-        },
-        { maxRequests: usage().remaining, onRequest: recordRequest },
-      );
+      const store = (next: MarketCache, symbol: string) => {
+        latest = mergeCaches(loadCache(), next);
+        saveCache(latest);
+        setCache(latest);
+        onData(latest);
+        setMessage(`Looked up ${symbol} (${++done} answers so far)…`);
+      };
+      const limits = () => ({ maxRequests: usage().remaining, onRequest: recordRequest });
+      const { unknown } = await lookupFunds(key ? symbols : [], key, latest, store, limits());
+      // Asked after the fund data, which is what shows whether a symbol is a company.
+      if (key) {
+        await lookupEarnings(noPayout(latest).filter((s) => !unknown.includes(s)), key, latest, store, limits());
+      }
       setMessage(
         unknown.length
           ? `No price found for: ${unknown.join(', ')}. Check the symbols.`
@@ -229,6 +238,28 @@ export default function FundCompare({ holdings, onData }: Props) {
           <Text size="sm" c="dimmed" mt="sm">
             Total return includes reinvested dividends, before taxes. Past returns do not predict future returns. A dash
             means no data, or a fund too young for that period.
+          </Text>
+        </Paper>
+      )}
+
+      {known && (
+        <Paper>
+          <Title order={3} size="h4" mb="sm">
+            Dividend safety signals
+          </Title>
+          <SimpleGrid cols={{ base: 1, xs: 2 }}>
+            {symbols.map((s, i) => (
+              <div key={s}>
+                <Text fw={700} mb={4}>
+                  {s}
+                </Text>
+                <DividendCheck entry={entries[i]} price={facts[i].price} stock={isCompany(s, cache)} />
+              </div>
+            ))}
+          </SimpleGrid>
+          <Text size="sm" c="dimmed" mt="sm">
+            Based on past payments, prices and, for a company, its payout ratio. No signal does not mean a dividend is
+            safe.
           </Text>
         </Paper>
       )}

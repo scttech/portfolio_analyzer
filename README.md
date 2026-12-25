@@ -75,6 +75,10 @@ Set **Account type** next to the portfolio name: Taxable, Traditional IRA or Rot
 
 Use **New current portfolio** to keep each real account separate. When a broker export covers several accounts (Fidelity's "Account Name" column), the import asks which one to load and suggests its type from the name. Account numbers are not saved.
 
+## All accounts
+
+With two or more current portfolios that have holdings, **All accounts** appears at the top of the portfolio list. Every view then works on them added together, and Overview and Portfolio also show a breakdown by account. It is read only: choose an account to edit or import. Where accounts have different prices or dividends for a symbol, a typed figure wins, then the newest. Potential portfolios are not included.
+
 ## Finding your way
 
 Views are grouped: **Overview**; **Holdings** (Portfolio, What you own, Data); **Planning** (Plan, Add money,

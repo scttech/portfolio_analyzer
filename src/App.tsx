@@ -2,6 +2,7 @@ import { Alert, Button, Container, Group, NativeSelect, Paper, SegmentedControl,
 import { modals } from '@mantine/modals';
 import { IconChartPie, IconCopy, IconDownload, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { AllHoldings, ByAccount } from './components/AllAccounts';
 import Backup from './components/Backup';
 import BackupReminder from './components/BackupReminder';
 import Compare from './components/Compare';
@@ -18,6 +19,7 @@ import ThemeToggle from './components/ThemeToggle';
 import { ACCOUNT_TYPES, isAccountType } from './lib/accounts';
 import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './lib/portfolio';
 import type { Category } from './lib/categories';
+import { ALL_ID, combine } from './lib/combine';
 import { download } from './lib/download';
 import { autoFetch, fetchAll, fetchState, items, subscribeFetch } from './lib/fetchAll';
 import { GROUPS, groupOf } from './lib/navigation';
@@ -95,7 +97,11 @@ export default function App() {
     return () => window.removeEventListener('storage', sync);
   }, [data]);
 
-  const active = data.portfolios.find((p) => p.id === activeId) ?? data.portfolios[0];
+  // Falls back to the first portfolio once there are no longer two accounts to add up.
+  const all = combine(data.portfolios);
+  const combined = activeId === ALL_ID ? all : undefined;
+  const active = combined?.portfolio ?? data.portfolios.find((p) => p.id === activeId) ?? data.portfolios[0];
+  const selectable = all ? [all.portfolio, ...data.portfolios] : data.portfolios;
 
   function update(change: (p: Portfolio) => Portfolio) {
     setData((d) => ({
@@ -215,13 +221,16 @@ export default function App() {
                 miw={220}
                 value={active.id}
                 onChange={(e) => setActiveId(e.currentTarget.value)}
-                data={data.portfolios.map((p) => ({
+                data={selectable.map((p) => ({
                   value: p.id,
-                  label: `${p.name} (${p.kind}${p.account ? `, ${ACCOUNT_TYPES[p.account]}` : ''})`,
+                  label:
+                    p.id === ALL_ID
+                      ? `All accounts (${all!.accounts.length} current)`
+                      : `${p.name} (${p.kind}${p.account ? `, ${ACCOUNT_TYPES[p.account]}` : ''})`,
                 }))}
               />
             )}
-            {active && (
+            {active && !combined && (
               <NativeSelect
                 label="Account type"
                 value={active.account ?? ''}
@@ -243,9 +252,11 @@ export default function App() {
                 <Button variant="default" onClick={() => create('potential', active)} leftSection={<IconCopy size={16} />}>
                   Copy as potential
                 </Button>
-                <Button variant="default" onClick={rename} leftSection={<IconPencil size={16} />}>
-                  Rename
-                </Button>
+                {!combined && (
+                  <Button variant="default" onClick={rename} leftSection={<IconPencil size={16} />}>
+                    Rename
+                  </Button>
+                )}
                 {active.kind === 'potential' && (
                   <Button
                     variant="default"
@@ -262,9 +273,11 @@ export default function App() {
                     Download CSV
                   </Button>
                 )}
-                <Button variant="subtle" color="red" onClick={remove} leftSection={<IconTrash size={16} />}>
-                  Delete
-                </Button>
+                {!combined && (
+                  <Button variant="subtle" color="red" onClick={remove} leftSection={<IconTrash size={16} />}>
+                    Delete
+                  </Button>
+                )}
               </>
             )}
             {/* One for each real account you hold. */}
@@ -296,7 +309,10 @@ export default function App() {
           <Tabs.Panel value="overview">
             {/* Mounted only when open, so it reads the latest saved lookups. */}
             {tab === 'overview' && active && (
-              <Overview holdings={active.holdings} profile={data.profile ?? {}} account={active.account} onOpen={setTab} />
+              <Stack gap="lg">
+                <Overview holdings={active.holdings} profile={data.profile ?? {}} account={active.account} onOpen={setTab} />
+                {combined && <ByAccount accounts={combined.accounts} onOpen={setActiveId} />}
+              </Stack>
             )}
           </Tabs.Panel>
           <Tabs.Panel value="plan">
@@ -371,7 +387,7 @@ export default function App() {
           </Tabs.Panel>
           <Tabs.Panel value="compare">
             <Stack gap="lg">
-              {active && <Compare portfolios={data.portfolios} activeId={active.id} monthly={data.profile?.monthly ?? 0} />}
+              {active && <Compare portfolios={selectable} activeId={active.id} monthly={data.profile?.monthly ?? 0} />}
               <Suspense fallback={<Text>Loading…</Text>}>
                 {tab === 'compare' && (
                   <FundCompare
@@ -390,11 +406,19 @@ export default function App() {
             {(summary.missingPrice > 0 || summary.missingDividend > 0) && (
               <Alert color="blue" variant="light">
                 Totals are incomplete. Holdings missing a price: {summary.missingPrice}. Missing a dividend:{' '}
-                {summary.missingDividend}. Use Update prices and dividends below (about 25 symbols a
-                day), import a file with estimated annual income, or type the figures. Enter 0 for holdings that pay
-                none, and a yield for cash.
+                {summary.missingDividend}.{' '}
+                {combined
+                  ? 'Use the lookup below, or choose an account to type or import the figures.'
+                  : 'Use Update prices and dividends below (about 25 symbols a day), import a file with estimated annual income, or type the figures. Enter 0 for holdings that pay none, and a yield for cash.'}
               </Alert>
             )}
+            {combined ? (
+              <>
+                <ByAccount accounts={combined.accounts} onOpen={setActiveId} />
+                <AllHoldings combined={combined} />
+              </>
+            ) : (
+              <>
             <HoldingsTable
               holdings={active.holdings}
               onAdd={(h) => update((p) => ({ ...p, holdings: addHoldings(p.holdings, [h]) }))}
@@ -414,6 +438,8 @@ export default function App() {
                 })
               }
             />
+              </>
+            )}
           </Stack>
         )}
 

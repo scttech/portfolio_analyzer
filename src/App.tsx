@@ -1,6 +1,6 @@
 import { Alert, Button, Container, Group, NativeSelect, Paper, Stack, Tabs, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { IconChartPie, IconCopy, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconChartPie, IconCopy, IconDownload, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import Backup from './components/Backup';
 import Compare from './components/Compare';
@@ -14,6 +14,8 @@ import Summary from './components/Summary';
 import ThemeToggle from './components/ThemeToggle';
 import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './lib/portfolio';
 import type { Category } from './lib/categories';
+import { download } from './lib/download';
+import { csvFilename, portfolioCsv } from './lib/exportCsv';
 import { applyMarket, applyToPortfolios, loadCache, sizeToTarget } from './lib/market';
 import { loadData, parseData, saveData, STORAGE_KEY } from './lib/storage';
 import type { Holding, Portfolio, PortfolioKind } from './lib/types';
@@ -168,6 +170,22 @@ export default function App() {
                 <Button variant="default" onClick={rename} leftSection={<IconPencil size={16} />}>
                   Rename
                 </Button>
+                {active.kind === 'potential' && (
+                  <Button
+                    variant="default"
+                    disabled={active.holdings.length === 0}
+                    onClick={() =>
+                      download(
+                        csvFilename(active.name, new Date().toISOString().slice(0, 10)),
+                        portfolioCsv(active),
+                        'text/csv;charset=utf-8',
+                      )
+                    }
+                    leftSection={<IconDownload size={16} />}
+                  >
+                    Download CSV
+                  </Button>
+                )}
                 <Button variant="subtle" color="red" onClick={remove} leftSection={<IconTrash size={16} />}>
                   Delete
                 </Button>

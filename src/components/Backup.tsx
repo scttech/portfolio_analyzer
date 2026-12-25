@@ -3,6 +3,7 @@ import { modals } from '@mantine/modals';
 import { IconDownload, IconRestore } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { loadCache, mergeCaches, readBackupCache, saveCache } from '../lib/market';
+import { download } from '../lib/download';
 import { parseData } from '../lib/storage';
 import type { AppData } from '../lib/types';
 
@@ -10,13 +11,12 @@ export default function Backup({ data, onRestore }: { data: AppData; onRestore: 
   const [message, setMessage] = useState('');
   const reset = useRef<() => void>(null);
 
-  function download() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ ...data, market: loadCache() }, null, 2)], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `portfolio-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  function backUp() {
+    download(
+      `portfolio-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify({ ...data, market: loadCache() }, null, 2),
+      'application/json',
+    );
   }
 
   async function restore(file: File | null) {
@@ -52,7 +52,7 @@ export default function Backup({ data, onRestore }: { data: AppData; onRestore: 
         Backups include saved dividend history, but not your API key.
       </Text>
       <Group>
-        <Button variant="light" onClick={download} leftSection={<IconDownload size={16} />}>
+        <Button variant="light" onClick={backUp} leftSection={<IconDownload size={16} />}>
           Download backup
         </Button>
         <FileButton onChange={restore} accept=".json,application/json" resetRef={reset}>

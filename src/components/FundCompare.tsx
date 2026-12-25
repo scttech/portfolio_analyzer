@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { money } from '../format';
 import DataTable from './DataTable';
 import LimitNote from './LimitNote';
+import SymbolLink from './SymbolLink';
 import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
 import { afterMassive, updateFromMassive } from '../lib/massive';
@@ -287,7 +288,7 @@ export default function FundCompare({ holdings, onData }: Props) {
               searchLabel="Find a shared holding"
               limit={10}
               columns={[
-                { label: 'Shared holding', value: (s) => s.symbol, cell: (s) => s.symbol },
+                { label: 'Shared holding', value: (s) => s.symbol, cell: (s) => <SymbolLink symbol={s.symbol} /> },
                 { label: a, right: true, value: (s) => s.a, cell: (s) => percent(s.a) },
                 { label: b, right: true, value: (s) => s.b, cell: (s) => percent(s.b) },
               ]}
@@ -301,7 +302,7 @@ export default function FundCompare({ holdings, onData }: Props) {
           {profiles.map((p, i) => (
             <Paper key={i}>
               <Title order={3} size="h4" mb="xs">
-                {symbols[i]} top holdings
+                <SymbolLink symbol={symbols[i]} /> top holdings
               </Title>
               <DataTable
                 key={symbols[i]}
@@ -311,7 +312,7 @@ export default function FundCompare({ holdings, onData }: Props) {
                 searchLabel="Find a holding"
                 limit={10}
                 columns={[
-                  { label: 'Symbol', value: (h) => h[0], cell: (h) => h[0] },
+                  { label: 'Symbol', value: (h) => h[0], cell: (h) => <SymbolLink symbol={h[0]} /> },
                   { label: 'Name', value: (h) => h[2], cell: (h) => title(h[2]) },
                   { label: 'Weight', right: true, value: (h) => h[1], cell: (h) => percent(h[1]) },
                 ]}

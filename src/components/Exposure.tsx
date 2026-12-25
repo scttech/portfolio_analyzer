@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { money } from '../format';
 import DataTable from './DataTable';
 import LimitNote from './LimitNote';
+import SymbolLink from './SymbolLink';
 import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey } from '../lib/apiKey';
 import { duplicates, exposure, fees, fundsToFetch, lookupProfiles, positions } from '../lib/lookThrough';
@@ -173,7 +174,7 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
                 value: (c) => c.symbol,
                 cell: (c) => (
                   <>
-                    {c.symbol}
+                    <SymbolLink symbol={c.symbol} />
                     <Text size="xs" c="dimmed">
                       {[
                         c.direct > 0 ? `held directly ${money(c.direct)}` : '',
@@ -209,7 +210,12 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
             searchLabel="Find a fund"
             limit={15}
             columns={[
-              { label: 'Funds', value: (p) => p.a.symbol, cell: (p) => `${p.a.symbol} and ${p.b.symbol}` },
+              { label: 'Funds', value: (p) => p.a.symbol, cell: (p) => (
+                  <>
+                    <SymbolLink symbol={p.a.symbol} /> and <SymbolLink symbol={p.b.symbol} />
+                  </>
+                ),
+              },
               { label: 'Overlap', right: true, value: (p) => p.weight, cell: (p) => percent(p.weight, 0) },
               { label: 'Your money in both', right: true, value: (p) => p.a.value + p.b.value, cell: (p) => money(p.a.value + p.b.value) },
             ]}
@@ -233,7 +239,7 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
             search={(r) => r.symbol}
             searchLabel="Find a fund"
             columns={[
-              { label: 'Fund', value: (r) => r.symbol, cell: (r) => r.symbol },
+              { label: 'Fund', value: (r) => r.symbol, cell: (r) => <SymbolLink symbol={r.symbol} /> },
               { label: 'Value', right: true, value: (r) => r.value, cell: (r) => money(r.value) },
               { label: 'Ratio', right: true, value: (r) => r.ratio, cell: (r) => percent(r.ratio, 2) },
               { label: 'Per year', right: true, value: (r) => r.cost, cell: (r) => money(r.cost) },

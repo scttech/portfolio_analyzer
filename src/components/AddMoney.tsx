@@ -2,6 +2,7 @@ import { Alert, Button, Checkbox, Group, NativeSelect, NumberInput, Paper, Radio
 import { useState } from 'react';
 import { money, number } from '../format';
 import DataTable from './DataTable';
+import SymbolLink from './SymbolLink';
 import { LimitError } from '../lib/alphaVantage';
 import { currentMix, ownMix, targetMix, type Profile } from '../lib/allocation';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
@@ -153,7 +154,7 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
                 value: (p) => p.symbol,
                 cell: (p) => (
                   <>
-                    {p.symbol}
+                    <SymbolLink symbol={p.symbol} />
                     <Text size="xs" c="dimmed">
                       {CATEGORIES[p.category]}
                       {options[p.category].owned.includes(p.symbol) ? ', you own it' : ''}

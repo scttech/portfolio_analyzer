@@ -2,6 +2,7 @@ import { ActionIcon, Button, Group, NativeSelect, Paper, Table, Text, TextInput,
 import { IconArrowDown, IconArrowsSort, IconArrowUp, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { money, number } from '../format';
+import SymbolLink from './SymbolLink';
 import { cleanSymbol, isMoneyMarket } from '../lib/cash';
 import { CATEGORIES } from '../lib/categories';
 import { categoriesIn, filterHoldings, NO_FILTER, sortHoldings, type Sort, type SortKey } from '../lib/holdingsView';
@@ -187,7 +188,7 @@ export default function HoldingsTable({ holdings, onAdd, onChange, onRemove }: P
               {shown.map((h) => (
                 <Table.Tr key={h.id}>
                   <Table.Th scope="row" title={h.name}>
-                    {h.symbol}
+                    <SymbolLink symbol={h.symbol} />
                   </Table.Th>
                   {COLUMNS.map(([key, label]) => {
                     if (h.cash && (key === 'price' || key === 'costPerShare')) {

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { money } from '../format';
 import DataTable from './DataTable';
 import LimitNote from './LimitNote';
+import SymbolLink from './SymbolLink';
 import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
 import { afterMassive, updateFromMassive } from '../lib/massive';
@@ -193,15 +194,18 @@ export default function DividendHistory({ holdings, onData }: Props) {
                 label: 'Symbol',
                 value: (r) => r.symbol,
                 cell: (r) => (
-                  <UnstyledButton
-                    fw={700}
-                    fz="sm"
-                    td="underline"
-                    aria-pressed={r.symbol === chosen?.symbol}
-                    onClick={() => setSelected(r.symbol)}
-                  >
-                    {r.symbol}
-                  </UnstyledButton>
+                  <Group gap={6} wrap="nowrap">
+                    <UnstyledButton
+                      fw={700}
+                      fz="sm"
+                      td="underline"
+                      aria-pressed={r.symbol === chosen?.symbol}
+                      onClick={() => setSelected(r.symbol)}
+                    >
+                      {r.symbol}
+                    </UnstyledButton>
+                    <SymbolLink symbol={r.symbol} iconOnly />
+                  </Group>
                 ),
               },
               {
@@ -248,7 +252,7 @@ export default function DividendHistory({ holdings, onData }: Props) {
       {chosen && record && record.years.length > 0 && (
         <Paper>
           <Title order={3} size="h4" mb="xs">
-            {chosen.symbol} dividends per share
+            <SymbolLink symbol={chosen.symbol} /> dividends per share
           </Title>
           {record.recentFall !== undefined && (
             <Text size="sm" mb="xs">

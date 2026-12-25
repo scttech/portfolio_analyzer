@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitAdjust, type Payment } from './alphaVantage';
+import { historyStart, splitAdjust, type Payment } from './alphaVantage';
 import { dividendRecord, needsSplits, verdict } from './dividendGrowth';
 import { lookupDividends } from './dividendLookup';
 import { mergeCaches, readBackupCache, type MarketCache, type MarketEntry } from './market';
@@ -29,6 +29,11 @@ describe('dividend growth', () => {
     expect(r.growth[5]).toBeCloseTo(0.1);
     expect(r.growth[10]).toBeUndefined();
     expect(verdict(r)).toBe('steady');
+  });
+
+  it('can measure ten years from the history it keeps', () => {
+    const from = Number(historyStart(now).slice(0, 4));
+    expect(dividendRecord(entry(quarterly(() => 1, from)), now)!.growth[10]).toBeCloseTo(0);
   });
 
   it('flags old and recent cuts', () => {

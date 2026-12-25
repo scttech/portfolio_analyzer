@@ -31,7 +31,7 @@ export async function lookupDividends(
       const now = new Date();
       const from = historyStart(now);
       const payments = readDividends(json).filter((p) => p.exDate >= from);
-      store(symbol, { payments, dividendsFetchedAt: now.toISOString(), longHistory: true });
+      store(symbol, { payments, dividendsFetchedAt: now.toISOString(), longHistory: true, adjusted: undefined });
     }
     if (needsSplits(current[symbol]) && !spent()) {
       const splits = readSplits(await call('SPLITS', symbol));

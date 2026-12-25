@@ -49,7 +49,7 @@ export default function Backup({ data, onRestore }: { data: AppData; onRestore: 
       </Title>
       <Text size="sm" c="dimmed" mb="sm">
         Your data lives only in this browser. Clearing site data erases it, so keep a backup.
-        Backups include saved price, dividend and fund lookups, but not your API key.
+        Backups include saved price, dividend and fund lookups, but not your API keys.
       </Text>
       <Group>
         <Button variant="light" onClick={backUp} leftSection={<IconDownload size={16} />}>

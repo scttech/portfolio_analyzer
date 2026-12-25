@@ -12,8 +12,8 @@ const ordered = (payments: Payment[], now: Date) =>
  * for when there is one.
  */
 export function needsSplits(entry: MarketEntry | undefined, now = new Date()) {
-  if (!entry?.longHistory || !entry.payments || isFresh(entry.splitsFetchedAt, DIVIDEND_TTL_HOURS, now)) return false;
-  const paid = ordered(entry.payments, now);
+  if (!entry?.longHistory || !entry.payments || entry.adjusted || isFresh(entry.splitsFetchedAt, DIVIDEND_TTL_HOURS, now)) return false;
+  const paid = ordered(entry.payments.filter((p) => !p.special), now);
   return paid.some((p, i) => i > 0 && (p.amount < paid[i - 1].amount * 0.85 || p.amount > paid[i - 1].amount * 1.18));
 }
 

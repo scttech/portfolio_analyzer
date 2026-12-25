@@ -1,10 +1,11 @@
 import { BarChart } from '@mantine/charts';
-import { Alert, Badge, Button, Group, Paper, Stack, Table, Text, Title, UnstyledButton } from '@mantine/core';
+import { Alert, Badge, Box, Button, Group, Paper, Stack, Table, Text, Title, UnstyledButton } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { money } from '../format';
 import { LimitError } from '../lib/alphaVantage';
-import { loadApiKey } from '../lib/apiKey';
+import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
+import { afterMassive, updateFromMassive } from '../lib/massive';
 import { dividendRecord, verdict, type Verdict } from '../lib/dividendGrowth';
 import { dividendSteps, lookupDividends } from '../lib/dividendLookup';
 import { loadCache, mergeCaches, saveCache, type MarketCache } from '../lib/market';
@@ -18,12 +19,17 @@ interface Props {
 
 const percent = (n: number | undefined) => (n === undefined ? '—' : `${n > 0 ? '+' : ''}${(n * 100).toFixed(1)}%`);
 
-const BADGES: Record<Verdict, { label: string; color: string }> = {
-  falling: { label: 'Cut recently', color: 'red' },
-  cut: { label: 'Has cut before', color: 'yellow' },
-  steady: { label: 'No cuts', color: 'teal' },
-  short: { label: 'Short history', color: 'gray' },
-  none: { label: 'No dividends', color: 'gray' },
+// Listed in the legend in this order, worst first. The meanings mirror verdict().
+const BADGES: Record<Verdict, { label: string; color: string; meaning: string }> = {
+  falling: {
+    label: 'Cut recently',
+    color: 'red',
+    meaning: 'Payments have stopped, the latest is more than 5% below a year earlier, or last year was a cut.',
+  },
+  cut: { label: 'Has cut before', color: 'yellow', meaning: 'An earlier year paid over 5% less than the year before it.' },
+  steady: { label: 'No cuts', color: 'teal', meaning: 'At least 3 full years of history, with no cut found.' },
+  short: { label: 'Short history', color: 'gray', meaning: 'Fewer than 3 full years, too few to judge.' },
+  none: { label: 'No dividends', color: 'gray', meaning: 'No regular payments found.' },
 };
 
 export default function DividendHistory({ holdings, onData }: Props) {
@@ -48,7 +54,11 @@ export default function DividendHistory({ holdings, onData }: Props) {
 
   // Largest income first, so a limited number of requests covers what matters most.
   const symbols = rows.map((r) => r.symbol);
-  const requests = symbols.reduce((n, s) => n + dividendSteps(cache[s]), 0);
+  const pending = symbols.filter((s) => dividendSteps(cache[s])).length;
+  const estimate = afterMassive(cache, symbols);
+  // What Alpha Vantage is still needed for.
+  const requests = symbols.reduce((n, s) => n + dividendSteps(estimate[s]), 0);
+  const massive = loadMassiveKey().key;
   const { remaining } = usage();
   const { key } = loadApiKey();
   const chosen = rows.find((r) => r.symbol === selected && r.record) ?? rows.find((r) => r.record?.years.length);
@@ -58,8 +68,16 @@ export default function DividendHistory({ holdings, onData }: Props) {
     let latest = loadCache();
     let done = 0;
     try {
+      if (massive) {
+        setMessage('Getting dividends from Massive…');
+        await updateFromMassive(symbols, (next) => {
+          setCache(next);
+          onData(next);
+        });
+        latest = loadCache();
+      }
       await lookupDividends(
-        symbols,
+        key ? symbols : [],
         key,
         latest,
         (next, symbol) => {
@@ -72,9 +90,11 @@ export default function DividendHistory({ holdings, onData }: Props) {
         { maxRequests: usage().remaining, onRequest: recordRequest },
       );
       setMessage(
-        usage().remaining === 0 && symbols.some((s) => dividendSteps(latest[s]))
-          ? "Today's requests are used up. Run it again tomorrow to continue."
-          : 'Up to date.',
+        !symbols.some((s) => dividendSteps(latest[s]))
+          ? 'Up to date.'
+          : key
+            ? "Today's Alpha Vantage requests are used up. Run it again tomorrow to continue."
+            : 'Add an Alpha Vantage key for the symbols Massive does not cover.',
       );
     } catch (e) {
       if (e instanceof LimitError) markExhausted();
@@ -110,17 +130,18 @@ export default function DividendHistory({ holdings, onData }: Props) {
         <Text size="sm" c="dimmed" mb="sm">
           History is available for {known.length} of {rows.length} holdings.
         </Text>
-        {requests > 0 && (
+        {pending > 0 && (
           <Group>
-            {key && (
-              <Button onClick={fetchHistory} loading={busy} disabled={remaining === 0} leftSection={<IconSearch size={16} />}>
+            {(key || massive) && (
+              <Button onClick={fetchHistory} loading={busy} disabled={!massive && remaining === 0} leftSection={<IconSearch size={16} />}>
                 Get dividend history
               </Button>
             )}
             <Text size="sm">
+              {massive ? 'Massive covers most symbols in about a minute. ' : ''}
               {key
-                ? `About ${requests} requests; ${remaining} of ${DAILY_LIMIT} left today. Largest income goes first.`
-                : 'To fetch history, first save an Alpha Vantage key on the Portfolio tab.'}
+                ? requests > 0 && `About ${requests} Alpha Vantage ${requests === 1 ? 'request' : 'requests'}; ${remaining} of ${DAILY_LIMIT} left today. Largest income goes first.`
+                : !massive && 'To fetch history, first save a Massive or Alpha Vantage key on the Portfolio tab.'}
             </Text>
           </Group>
         )}
@@ -183,8 +204,22 @@ export default function DividendHistory({ holdings, onData }: Props) {
               </Table.Tbody>
             </Table>
           </Table.ScrollContainer>
+          <Stack component="dl" aria-label="What each record means" gap={6} mt="sm" mb={0}>
+            {Object.values(BADGES).map((badge) => (
+              <Group key={badge.label} wrap="nowrap" align="flex-start" gap="sm">
+                <Box component="dt" w={130} style={{ flexShrink: 0 }}>
+                  <Badge variant="light" color={badge.color}>
+                    {badge.label}
+                  </Badge>
+                </Box>
+                <Text component="dd" size="sm" m={0}>
+                  {badge.meaning}
+                </Text>
+              </Group>
+            ))}
+          </Stack>
           <Text size="sm" c="dimmed" mt="sm">
-            Growth is per share, per year, over complete calendar years. A cut is a fall of more than 5%. Special
+            Growth is per share, per year, over complete calendar years, leaving out payments marked as one-time. Unmarked
             one-time payments can look like a cut the following year, and bond and option-income funds vary with
             markets.
           </Text>

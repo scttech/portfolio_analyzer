@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { money, number } from '../format';
 import { LimitError } from '../lib/alphaVantage';
 import { currentMix, suggest, type Profile } from '../lib/allocation';
-import { loadApiKey } from '../lib/apiKey';
+import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
+import { updateFromMassive } from '../lib/massive';
 import { CATEGORIES, CATEGORY_KEYS, type Category } from '../lib/categories';
 import { dividendRecord, verdict } from '../lib/dividendGrowth';
 import { countRequests, loadCache, mergeCaches, refresh, saveCache } from '../lib/market';
@@ -67,12 +68,16 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
   const jobs = unpriced.map((p) => ({ symbol: p.symbol, needPrice: true, needDividends: true }));
   const { key } = loadApiKey();
   const { remaining } = usage();
+  const massive = loadMassiveKey().key;
 
   async function fetchPrices() {
     setBusy(true);
     try {
+      await updateFromMassive(unpriced.map((p) => p.symbol), setCache);
+      // Only what Massive did not have is left for Alpha Vantage.
+      const saved = loadCache();
       const { unknown } = await refresh(
-        jobs,
+        key ? jobs.filter((j) => saved[j.symbol]?.price === undefined) : [],
         key,
         loadCache(),
         (next) => {
@@ -185,16 +190,18 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
           {leftover >= 0.01 && <Text size="sm">{money(leftover)} is left over.</Text>}
           {unpriced.length > 0 && (
             <Group mt="sm">
-              {key && (
-                <Button variant="default" onClick={fetchPrices} loading={busy} disabled={remaining === 0}>
+              {(key || massive) && (
+                <Button variant="default" onClick={fetchPrices} loading={busy} disabled={!massive && remaining === 0}>
                   Get prices and yields
                 </Button>
               )}
               <Text size="sm">
                 No saved price for {unpriced.map((p) => p.symbol).join(', ')}, so shares are not shown.{' '}
-                {key
-                  ? `${countRequests(jobs)} requests; ${remaining} left today.`
-                  : 'Save an Alpha Vantage key on the Portfolio tab to look them up.'}
+                {massive
+                  ? ''
+                  : key
+                    ? `${countRequests(jobs)} requests; ${remaining} left today.`
+                    : 'Save an API key on the Portfolio tab to look them up.'}
               </Text>
             </Group>
           )}

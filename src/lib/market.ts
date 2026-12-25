@@ -18,13 +18,17 @@ export interface MarketEntry {
   price?: number;
   priceAsOf?: string;
   priceFetchedAt?: string;
-  /** As reported, so not adjusted for splits. */
+  /** As reported; see adjusted. */
   payments?: Payment[];
   dividendsFetchedAt?: string;
   /** Unset for lookups saved when only two years were kept. */
   longHistory?: boolean;
   splits?: Split[];
   splitsFetchedAt?: string;
+  /** The payments already allow for splits. */
+  adjusted?: boolean;
+  /** Massive does not list the symbol. */
+  massiveMissing?: boolean;
   /** Null when the service has no fund data for the symbol. */
   profile?: FundProfile | null;
   profileFetchedAt?: string;
@@ -76,6 +80,7 @@ export function readBackupCache(backup: string): MarketCache {
       );
       entry.dividendsFetchedAt = text(e.dividendsFetchedAt);
       if (e.longHistory === true) entry.longHistory = true;
+      if (e.adjusted === true) entry.adjusted = true;
     }
     if (Array.isArray(e.splits)) {
       entry.splits = e.splits.filter(
@@ -83,6 +88,7 @@ export function readBackupCache(backup: string): MarketCache {
       );
       entry.splitsFetchedAt = text(e.splitsFetchedAt);
     }
+    if (typeof e.massiveMissing === 'boolean') entry.massiveMissing = e.massiveMissing;
     if (e.profile === null || (isObject(e.profile) && Array.isArray(e.profile.sectors) && Array.isArray(e.profile.holdings))) {
       const p = e.profile as FundProfile | null;
       const pairs = <T extends unknown[]>(rows: T[]) =>
@@ -117,8 +123,8 @@ export function mergeCaches(a: MarketCache, b: MarketCache): MarketCache {
       Object.assign(merged, { price, priceAsOf, priceFetchedAt });
     }
     if ((next.dividendsFetchedAt ?? '') > (merged.dividendsFetchedAt ?? '')) {
-      const { payments, dividendsFetchedAt, longHistory } = next;
-      Object.assign(merged, { payments, dividendsFetchedAt, longHistory });
+      const { payments, dividendsFetchedAt, longHistory, adjusted } = next;
+      Object.assign(merged, { payments, dividendsFetchedAt, longHistory, adjusted });
     }
     if ((next.splitsFetchedAt ?? '') > (merged.splitsFetchedAt ?? '')) {
       const { splits, splitsFetchedAt } = next;
@@ -132,6 +138,7 @@ export function mergeCaches(a: MarketCache, b: MarketCache): MarketCache {
       const { history, historyFetchedAt } = next;
       Object.assign(merged, { history, historyFetchedAt });
     }
+    if (next.massiveMissing !== undefined) merged.massiveMissing = next.massiveMissing;
     out[symbol] = merged;
   }
   return out;
@@ -187,9 +194,11 @@ export function sizeToTarget(h: Holding): Holding {
   return h.targetAmount !== undefined && h.price ? { ...h, shares: Number((h.targetAmount / h.price).toFixed(3)) } : h;
 }
 
-/** Saved payments restated per share as of today. */
-export const paymentsOf = (entry: MarketEntry | undefined, now = new Date()) =>
-  entry?.payments && splitAdjust(entry.payments, entry.splits, now);
+/** Regular payments, restated per share as of today. One-time payments are left out. */
+export const paymentsOf = (entry: MarketEntry | undefined, now = new Date()) => {
+  const regular = entry?.payments?.filter((p) => !p.special);
+  return regular && (entry!.adjusted ? regular : splitAdjust(regular, entry!.splits, now));
+};
 
 export function applyMarket(h: Holding, entry: MarketEntry | undefined, now = new Date()): Holding {
   if (!entry || h.cash) return h;
@@ -282,7 +291,7 @@ export async function refresh(
       const now = new Date();
       const from = historyStart(now);
       const payments = readDividends(await call('DIVIDENDS', job.symbol)).filter((p) => p.exDate >= from);
-      store(job.symbol, { payments, dividendsFetchedAt: now.toISOString(), longHistory: true });
+      store(job.symbol, { payments, dividendsFetchedAt: now.toISOString(), longHistory: true, adjusted: undefined });
     }
   }
   return { unknown };

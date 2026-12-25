@@ -2,6 +2,8 @@ export interface Payment {
   exDate: string;
   payDate?: string;
   amount: number;
+  /** One-time, where the source says so. */
+  special?: boolean;
 }
 
 export interface Split {
@@ -127,7 +129,7 @@ export function splitAdjust(payments: Payment[], splits: Split[] = [], now = new
 }
 
 /** Payments are kept from the start of the year this many years back. */
-export const historyStart = (now = new Date()) => `${now.getUTCFullYear() - 11}-01-01`;
+export const historyStart = (now = new Date()) => `${now.getUTCFullYear() - 12}-01-01`;
 
 export function yearsBefore(now: Date, years: number) {
   const d = new Date(now);

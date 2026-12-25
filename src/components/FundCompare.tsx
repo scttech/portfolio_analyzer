@@ -4,7 +4,8 @@ import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { money } from '../format';
 import { LimitError } from '../lib/alphaVantage';
-import { loadApiKey } from '../lib/apiKey';
+import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
+import { afterMassive, updateFromMassive } from '../lib/massive';
 import { cleanSymbol, isMoneyMarket } from '../lib/cash';
 import { describeCuts, dividendRecord } from '../lib/dividendGrowth';
 import { KNOWN_SYMBOLS } from '../lib/categories';
@@ -59,7 +60,11 @@ export default function FundCompare({ holdings, onData }: Props) {
   const [a, b] = symbols;
   const cash = symbols.find((s) => s && isMoneyMarket(s));
   const ready = Boolean(a && b && a !== b && !cash);
-  const requests = ready ? symbols.reduce((n, s) => n + fundSteps(cache[s]).length, 0) : 0;
+  const pending = ready && symbols.some((s) => fundSteps(cache[s]).length > 0);
+  const estimate = afterMassive(cache, symbols);
+  // What Alpha Vantage is still needed for.
+  const requests = ready ? symbols.reduce((n, s) => n + fundSteps(estimate[s]).length, 0) : 0;
+  const massive = loadMassiveKey().key;
   const { remaining } = usage();
   const { key } = loadApiKey();
 
@@ -74,8 +79,17 @@ export default function FundCompare({ holdings, onData }: Props) {
     let latest = loadCache();
     let done = 0;
     try {
+      if (massive) {
+        setMessage('Getting prices and dividends from Massive…');
+        await updateFromMassive(symbols, (next) => {
+          setCache(next);
+          onData(next);
+        });
+        latest = loadCache();
+        setMessage('');
+      }
       const { unknown } = await lookupFunds(
-        symbols,
+        key ? symbols : [],
         key,
         latest,
         (next, symbol) => {
@@ -167,17 +181,19 @@ export default function FundCompare({ holdings, onData }: Props) {
               }}
             />
           ))}
-          {requests > 0 && key && (
-            <Button onClick={fetchData} loading={busy} disabled={remaining === 0} leftSection={<IconSearch size={16} />}>
+          {pending && (key || massive) && (
+            <Button onClick={fetchData} loading={busy} disabled={!massive && remaining === 0} leftSection={<IconSearch size={16} />}>
               Get data
             </Button>
           )}
         </Group>
-        {requests > 0 && (
+        {pending && (
           <Text size="sm" mt="sm">
             {key
-              ? `Needs ${requests} ${requests === 1 ? 'request' : 'requests'}; ${remaining} of ${DAILY_LIMIT} left today.`
-              : 'To fetch data, first save an Alpha Vantage key on the Portfolio tab.'}
+              ? `Needs ${requests} Alpha Vantage ${requests === 1 ? 'request' : 'requests'}; ${remaining} of ${DAILY_LIMIT} left today.`
+              : massive
+                ? 'Fees, holdings and returns also need an Alpha Vantage key.'
+                : 'To fetch data, first save an API key on the Portfolio tab.'}
           </Text>
         )}
         {cash && <Text size="sm" mt="sm">{cash} is a money market fund, so there is nothing to compare.</Text>}

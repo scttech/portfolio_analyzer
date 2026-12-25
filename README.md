@@ -13,7 +13,13 @@ Build and compare stock and ETF portfolios. Data stays in your browser's local s
 
 ## Prices and dividends
 
-Get a free key at https://www.alphavantage.co/support/#api-key and paste it into the app.
+Two free keys, each optional:
+
+- **Massive** (https://massive.com/): prices and dividends for most symbols in a few requests (5 a minute).
+  Put it in the app, or `VITE_MASSIVE_KEY` in `.env.local`. Free use is for personal use only.
+- **Alpha Vantage**: fund holdings, fees, returns and mutual funds (25 requests a day).
+
+Get an Alpha Vantage key at https://www.alphavantage.co/support/#api-key and paste it into the app.
 For local development you can instead put it in `.env.local` (ignored by Git):
 
     VITE_ALPHA_VANTAGE_KEY=your-key

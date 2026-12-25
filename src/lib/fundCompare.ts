@@ -51,7 +51,7 @@ export async function lookupFunds(
         patch = { price: quote.price, priceAsOf: quote.asOf, priceFetchedAt: at };
       } else if (step === 'DIVIDENDS') {
         const from = historyStart(now);
-        patch = { payments: readDividends(json).filter((p) => p.exDate >= from), dividendsFetchedAt: at, longHistory: true };
+        patch = { payments: readDividends(json).filter((p) => p.exDate >= from), dividendsFetchedAt: at, longHistory: true, adjusted: undefined };
       } else if (step === 'SPLITS') {
         patch = { splits: readSplits(json), splitsFetchedAt: at };
       } else if (step === 'ETF_PROFILE') {

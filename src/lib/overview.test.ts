@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Profile } from './allocation';
 import type { FundProfile } from './alphaVantage';
 import type { MarketCache } from './market';
 import { overview } from './overview';
@@ -10,6 +11,15 @@ const profile = (expenseRatio: number, holdings: FundProfile['holdings']): FundP
 const status = (checks: { title: string; status: string }[]) => Object.fromEntries(checks.map((c) => [c.title, c.status]));
 
 describe('overview', () => {
+  it('measures drift against your own target when chosen', () => {
+    const holdings = [h('VTI'), h('BND')];
+    const mix = (target: Profile['target']) =>
+      overview(holdings, { targetSource: 'own', target }, {}, now).checks.find((c) => c.title === 'Target mix')!;
+    expect(mix({ us: 50, bonds: 50 })).toMatchObject({ status: 'ok', detail: expect.stringContaining('own target') });
+    expect(mix({ us: 80, bonds: 20 })).toMatchObject({ status: 'attention' });
+    expect(mix({ us: 80 })).toMatchObject({ status: 'unknown', detail: expect.stringContaining('80%') });
+  });
+
   it('does not call unchecked data fine', () => {
     const { checks, fees } = overview([h('VTI'), h('SCHD')], {}, {}, now);
     expect(status(checks)).toEqual({

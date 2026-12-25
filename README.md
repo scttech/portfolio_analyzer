@@ -43,6 +43,11 @@ It costs one request per holding, plus one where payments jump enough that a spl
 The What you own tab adds up the companies inside your funds with the stocks you hold directly, lists funds that
 largely duplicate each other, and totals yearly fund fees. It costs one request per fund, reused for 30 days.
 
+## Target mix
+
+The Plan tab suggests a mix of six categories from your answers, or you can enter your own percentages (they must
+add to 100). Whichever is chosen drives the plan, the Add money tab and the drift check on the Overview.
+
 ## Where to put new money
 
 The Add money tab turns an amount into a list of purchases, using the mix from the Plan tab. It only buys, never

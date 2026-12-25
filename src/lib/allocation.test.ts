@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blendedYield, capitalFor, currentMix, deposit, GOALS, HORIZONS, RISKS, suggest, type Mix, type Profile } from './allocation';
+import { blendedYield, capitalFor, currentMix, deposit, GOALS, HORIZONS, RISKS, suggest, type Mix, type Profile, targetMix } from './allocation';
 import { CATEGORY_KEYS, categoryOf } from './categories';
 import { applyMarket } from './market';
 
@@ -46,5 +46,22 @@ describe('portfolio against plan', () => {
   it('sizes a planned holding once its price is known', () => {
     const h = applyMarket({ id: '1', symbol: 'VTI', shares: 0, targetAmount: 1000 }, { price: 250, priceAsOf: '2026-12-23' });
     expect(h.shares).toBe(4);
+  });
+});
+
+describe('targetMix', () => {
+  const answers = { goal: 'income', horizon: 'long', risk: 'medium' } as const;
+
+  it('uses the suggestion unless you choose your own', () => {
+    expect(targetMix({ ...answers, target: { us: 100 } })).toMatchObject({ own: false, mix: suggest(answers)!.mix });
+  });
+
+  it('uses your percentages without needing the questions, blanks as zero', () => {
+    const result = targetMix({ targetSource: 'own', target: { us: 60, bonds: 40 } });
+    expect(result).toMatchObject({ own: true, mix: { us: 60, bonds: 40, dividend: 0, cash: 0 } });
+  });
+
+  it('gives nothing while your percentages do not add to 100', () => {
+    expect(targetMix({ ...answers, targetSource: 'own', target: { us: 60 } })).toBeUndefined();
   });
 });

@@ -116,7 +116,7 @@ export default function App() {
     picks: { symbol: string; category: Category; amount: number; price?: number }[],
     keep: Holding[],
   ) {
-    askName('New portfolio from plan', keep.length ? 'ETF version' : 'Suggested mix', (name) => {
+    askName('New portfolio from plan', keep.length ? 'ETF version' : data.profile?.targetSource === 'own' ? 'My target mix' : 'Suggested mix', (name) => {
       const p = newPortfolio(name, 'potential');
       const cache = loadCache();
       const bought = picks.map(({ symbol, category, amount, price }) => {

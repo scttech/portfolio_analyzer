@@ -2,7 +2,7 @@ import { Accordion, Alert, Box, Button, Checkbox, Group, List, NativeSelect, Num
 import { lazy, Suspense } from 'react';
 import { money } from '../format';
 import DataTable from './DataTable';
-import { ACCOUNTS, blendedYield, capitalFor, currentMix, deposit, GOALS, HORIZONS, RISKS, suggest, type Mix, type Profile } from '../lib/allocation';
+import { ACCOUNTS, blendedYield, capitalFor, currentMix, deposit, GOALS, HORIZONS, ownMix, RISKS, roundTo100, suggest, targetMix, type Mix, type Profile } from '../lib/allocation';
 import { ASSUMED_YIELD, CATEGORIES, CATEGORY_KEYS, categoryOf, examplesFor, type Category } from '../lib/categories';
 import { isStock, swapStocks } from '../lib/funds';
 import type { MarketCache } from '../lib/market';
@@ -39,7 +39,11 @@ const AMOUNTS = [
 
 export default function PlanView({ profile, portfolio, allHoldings, cache, onProfile, onCategory, onStock, onCreate }: Props) {
   const set = (patch: Partial<Profile>) => onProfile({ ...profile, ...patch });
-  const result = suggest(profile);
+  const result = targetMix(profile);
+  const suggestion = suggest(profile);
+  const useOwn = profile.targetSource === 'own';
+  const own = ownMix(profile);
+  const targetLabel = useOwn ? 'Target' : 'Suggested';
   const current = currentMix(portfolio.holdings);
   const unassignedCount = portfolio.holdings.filter((h) => !categoryOf(h)).length;
   const sorted = [...portfolio.holdings].sort((a, b) => Number(!!categoryOf(a)) - Number(!!categoryOf(b)));
@@ -60,6 +64,7 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
   const nowShare = (k: Category) => (current.total ? (current.values[k] / current.total) * 100 : 0);
   const newMoney = profile.lumpSum || profile.monthly || 0;
   const split = result && deposit(newMoney, current.values, result.mix);
+  const currentPercents = Object.fromEntries(CATEGORY_KEYS.map((k) => [k, nowShare(k)])) as Mix;
   const planTotal = current.total + current.unassigned + (profile.lumpSum ?? 0);
   const moved = result && swap ? swapStocks(portfolio.holdings, result.mix, profile.lumpSum) : undefined;
   const yieldPct = result && blendedYield(result.mix, yields);
@@ -126,16 +131,82 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
         </Stack>
       </Paper>
 
+      <Paper>
+        <Title order={2} size="h3" mb="sm">
+          Target mix
+        </Title>
+        <Radio.Group
+          label="Which mix should the plan aim for?"
+          value={profile.targetSource ?? 'suggested'}
+          onChange={(v) =>
+            set({
+              targetSource: v as Profile['targetSource'],
+              // A first switch starts from the suggestion rather than from nothing.
+              ...(v === 'own' && !profile.target && { target: suggestion?.mix ?? {} }),
+            })
+          }
+        >
+          <Group mt={6}>
+            <Radio value="suggested" label="The suggestion from my answers" />
+            <Radio value="own" label="My own percentages" />
+          </Group>
+        </Radio.Group>
+        {useOwn && (
+          <>
+            <SimpleGrid cols={{ base: 2, sm: 3, md: 6 }} mt="md">
+              {CATEGORY_KEYS.map((k) => (
+                <NumberInput
+                  key={k}
+                  label={CATEGORIES[k]}
+                  suffix="%"
+                  min={0}
+                  max={100}
+                  clampBehavior="strict"
+                  allowNegative={false}
+                  allowDecimal={false}
+                  hideControls
+                  value={profile.target?.[k] ?? ''}
+                  onChange={(v) => set({ target: { ...profile.target, [k]: typeof v === 'number' ? v : undefined } })}
+                />
+              ))}
+            </SimpleGrid>
+            <Text role="status" mt="sm" c={own.total === 100 ? undefined : 'red'}>
+              Total: <b>{own.total}%</b>
+              {own.total < 100 && `. Add ${100 - own.total}% to reach 100%.`}
+              {own.total > 100 && `. Remove ${own.total - 100}% to get to 100%.`}
+            </Text>
+            <Group mt="sm">
+              <Button variant="default" disabled={!suggestion} onClick={() => set({ target: suggestion!.mix })}>
+                Copy the suggestion
+              </Button>
+              <Button
+                variant="default"
+                disabled={!current.total}
+                onClick={() => set({ target: roundTo100(currentPercents) })}
+              >
+                Copy what I have now
+              </Button>
+            </Group>
+          </>
+        )}
+      </Paper>
+
       {!result || !split ? (
-        <Alert color="blue">Answer the first three questions to see a suggested mix.</Alert>
+        <Alert color="blue">
+          {useOwn
+            ? 'Make your percentages add to 100% to see the plan.'
+            : 'Answer the first three questions, or set your own percentages, to see a plan.'}
+        </Alert>
       ) : (
         <>
           <Paper>
             <Title order={2} size="h3" mb="xs">
-              Suggested mix
+              {result.own ? 'Your target mix' : 'Suggested mix'}
             </Title>
             <Text size="sm" c="dimmed" mb="sm">
-              An illustration from simple rules, not financial advice. It does not know your full situation.
+              {result.own
+                ? 'These are your percentages. The app does not judge whether they suit you, and nothing here is financial advice.'
+                : 'An illustration from simple rules, not financial advice. It does not know your full situation.'}
             </Text>
             <List size="sm" spacing={4}>
               {result.reasons.map((r) => (
@@ -143,14 +214,7 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
               ))}
             </List>
             <Suspense fallback={<Text mt="md">Loading charts…</Text>}>
-              <MixCharts
-                suggested={result.mix}
-                current={
-                  Object.fromEntries(
-                    CATEGORY_KEYS.map((k) => [k, current.total ? (current.values[k] / current.total) * 100 : 0]),
-                  ) as Mix
-                }
-              />
+              <MixCharts label={targetLabel} target={result.mix} current={currentPercents} />
             </Suspense>
             <Box mt="md">
               <DataTable
@@ -160,15 +224,15 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
                 columns={[
                   { label: 'Category', value: (k) => CATEGORIES[k], cell: (k) => CATEGORIES[k] },
                   {
-                    label: 'Suggested / yours now',
+                    label: `${targetLabel} / yours now`,
                     width: 220,
                     value: (k) => result.mix[k],
                     cell: (k) => (
                       <>
-                        <Progress value={result.mix[k]} aria-label={`Suggested ${CATEGORIES[k]}`} />
+                        <Progress value={result.mix[k]} aria-label={`${targetLabel} ${CATEGORIES[k]}`} />
                         <Progress value={nowShare(k)} color="gray" mt={4} aria-label={`Current ${CATEGORIES[k]}`} />
                         <Text size="xs">
-                          {result.mix[k]}% suggested, {nowShare(k).toFixed(0)}% now
+                          {result.mix[k]}% {targetLabel.toLowerCase()}, {nowShare(k).toFixed(0)}% now
                         </Text>
                       </>
                     ),

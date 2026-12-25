@@ -26,6 +26,10 @@ export interface Profile {
   approach?: 'replace' | 'swap';
   /** Example fund chosen per category. */
   picks?: Partial<Record<Category, string>>;
+  /** 'own' steers by the percentages in target instead of the suggestion. */
+  targetSource?: 'suggested' | 'own';
+  /** Kept when switching back to the suggestion. */
+  target?: Partial<Mix>;
 }
 
 export type Mix = Record<Category, number>;
@@ -46,7 +50,7 @@ const STOCK_SPLIT = {
 } as const;
 
 /** Whole percentages that still add to 100. */
-function roundTo100(mix: Mix): Mix {
+export function roundTo100(mix: Mix): Mix {
   const out = { ...mix };
   for (const k of CATEGORY_KEYS) out[k] = Math.floor(mix[k]);
   let left = 100 - CATEGORY_KEYS.reduce((s, k) => s + out[k], 0);
@@ -101,6 +105,23 @@ export function suggest(p: Profile): { mix: Mix; reasons: string[] } | undefined
     cash,
   });
   return { mix, reasons };
+}
+
+/** The user's own percentages, with blanks as zero. */
+export function ownMix(p: Profile) {
+  const mix = Object.fromEntries(CATEGORY_KEYS.map((k) => [k, Math.max(Number(p.target?.[k]) || 0, 0)])) as Mix;
+  return { mix, total: CATEGORY_KEYS.reduce((s, k) => s + mix[k], 0) };
+}
+
+/** The mix to steer toward: the user's own if chosen, else the suggestion. */
+export function targetMix(p: Profile): { mix: Mix; own: boolean; reasons: string[] } | undefined {
+  if (p.targetSource === 'own') {
+    const { mix, total } = ownMix(p);
+    // An unfinished target is not replaced by the suggestion behind the user's back.
+    return total === 100 ? { mix, own: true, reasons: [] } : undefined;
+  }
+  const s = suggest(p);
+  return s && { ...s, own: false };
 }
 
 export function currentMix(holdings: Holding[]) {

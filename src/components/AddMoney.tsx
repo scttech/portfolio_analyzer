@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { money, number } from '../format';
 import DataTable from './DataTable';
 import { LimitError } from '../lib/alphaVantage';
-import { currentMix, suggest, type Profile } from '../lib/allocation';
+import { currentMix, ownMix, targetMix, type Profile } from '../lib/allocation';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
 import { updateFromMassive } from '../lib/massive';
 import { CATEGORIES, CATEGORY_KEYS, type Category } from '../lib/categories';
@@ -29,12 +29,14 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
   const [cache, setCache] = useState(loadCache);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const result = suggest(profile);
+  const result = targetMix(profile);
 
   if (!result) {
     return (
       <Alert color="blue">
-        Answer the first three questions on the Plan tab first. They set the mix new money is steered toward.
+        {profile.targetSource === 'own'
+          ? `Your own target adds to ${ownMix(profile).total}%. Make it 100% on the Plan tab first.`
+          : 'Answer the first three questions or set your own target on the Plan tab first. New money is steered toward that mix.'}
       </Alert>
     );
   }
@@ -118,7 +120,7 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
           />
           <Radio.Group label="What should it do?" value={aim} onChange={(v) => setAim(v as Aim)}>
             <Group mt={6}>
-              <Radio value="mix" label="Move me toward my suggested mix" />
+              <Radio value="mix" label="Move me toward my target mix" />
               <Radio value="income" label="Favor dividend income" />
             </Group>
           </Radio.Group>
@@ -249,7 +251,7 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
               cell: (k) => share(current.values[k], current.total),
             },
             { label: 'After', right: true, value: afterValue, cell: (k) => share(afterValue(k), after) },
-            { label: 'Suggested', right: true, value: (k) => result.mix[k], cell: (k) => `${result.mix[k]}%` },
+            { label: result.own ? 'Target' : 'Suggested', right: true, value: (k) => result.mix[k], cell: (k) => `${result.mix[k]}%` },
           ]}
         />
         {(current.unassigned > 0 || current.unpriced > 0) && (

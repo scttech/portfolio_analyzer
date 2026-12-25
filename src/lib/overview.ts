@@ -1,4 +1,4 @@
-import { currentMix, suggest, type Profile } from './allocation';
+import { currentMix, ownMix, targetMix, type Profile } from './allocation';
 import { CATEGORIES, CATEGORY_KEYS } from './categories';
 import { dividendRecord, verdict } from './dividendGrowth';
 import { duplicates, exposure, fees, positions } from './lookThrough';
@@ -54,8 +54,14 @@ function dividendCheck(holdings: Holding[], cache: MarketCache, now: Date): Chec
 
 function mixCheck(holdings: Holding[], profile: Profile): Check {
   const base = { title: 'Target mix', tab: 'add' } as const;
-  const target = suggest(profile);
-  if (!target) return { ...base, tab: 'plan', status: 'unknown', detail: 'Answer the questions on the Plan tab to set a target.' };
+  const target = targetMix(profile);
+  if (!target) {
+    const detail =
+      profile.targetSource === 'own'
+        ? `Your own target adds to ${ownMix(profile).total}%, not 100%. Finish it on the Plan tab.`
+        : 'Answer the questions or set your own target on the Plan tab.';
+    return { ...base, tab: 'plan', status: 'unknown', detail };
+  }
   const current = currentMix(holdings);
   if (!current.total) return { ...base, tab: 'plan', status: 'unknown', detail: 'No holdings with both a price and a category.' };
   const off = CATEGORY_KEYS.map((k) => ({ k, gap: (current.values[k] / current.total) * 100 - target.mix[k] }))
@@ -66,7 +72,7 @@ function mixCheck(holdings: Holding[], profile: Profile): Check {
     const words = off.map((x) => `${CATEGORIES[x.k]} ${Math.round(Math.abs(x.gap))} points ${x.gap > 0 ? 'over' : 'under'}`);
     return { ...base, status: 'attention', detail: `${list(words, 3)}.${left}` };
   }
-  return { ...base, status: left ? 'unknown' : 'ok', detail: `Within ${LIMITS.drift} points of your suggested mix.${left}` };
+  return { ...base, status: left ? 'unknown' : 'ok', detail: `Within ${LIMITS.drift} points of your ${target.own ? 'own target' : 'suggested mix'}.${left}` };
 }
 
 export function overview(holdings: Holding[], profile: Profile, cache: MarketCache, now = new Date()) {

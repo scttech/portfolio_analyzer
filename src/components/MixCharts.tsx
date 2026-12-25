@@ -43,10 +43,10 @@ function Donut({ title, percents }: { title: string; percents: Mix }) {
   );
 }
 
-export default function MixCharts({ suggested, current }: { suggested: Mix; current: Mix }) {
+export default function MixCharts({ label, target, current }: { label: string; target: Mix; current: Mix }) {
   return (
     <SimpleGrid cols={{ base: 1, xs: 2 }} mt="md">
-      <Donut title="Suggested" percents={suggested} />
+      <Donut title={label} percents={target} />
       <Donut title="Yours now" percents={current} />
     </SimpleGrid>
   );

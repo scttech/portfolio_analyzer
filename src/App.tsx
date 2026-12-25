@@ -282,6 +282,8 @@ export default function App() {
             <Suspense fallback={<Text>Loading…</Text>}>
             {tab === 'projections' && summary && (
               <Projections
+                holdings={active.holdings}
+                goal={data.profile?.incomeTarget}
                 value={summary.value}
                 income={summary.income}
                 monthly={data.profile?.monthly ?? 0}

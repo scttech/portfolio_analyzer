@@ -59,6 +59,12 @@ The first tab lists dividend cuts, drift from your target mix, overall risk, con
 missing figures, from saved data only. Checks without enough data say so. Overall risk is flagged when your mix has
 swung more than VTI, or more than 60% as much if your answers call for caution; it needs history from the Risk tab.
 
+## Range of outcomes
+
+Projections also runs 1,000 random versions of the Middle scenario and shows the middle result with one-in-ten bad and
+good ones. Past prices (from the Risk tab) set only how much things swing, not how fast they grow; without them a 15%
+yearly swing is assumed. Dividends are assumed to move by about half as much as prices.
+
 ## Risk and correlation
 
 The Risk tab uses two years of weekly prices from Massive, plus dividends, to show how much today's mix would have

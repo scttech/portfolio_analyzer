@@ -16,6 +16,8 @@ export interface ProjectionSettings {
   reinvest: boolean;
   /** Growth rates for Low, Middle and High, in that order. */
   growth: { priceGrowth: number; dividendGrowth: number }[];
+  /** Yearly swing in percent for the range of outcomes; unset to use the measured one. */
+  swing?: number;
 }
 
 /** Saved settings with defaults for anything absent or damaged, such as in an old backup. */
@@ -25,6 +27,7 @@ export function readSettings(saved?: Partial<ProjectionSettings>) {
   return {
     years: typeof years === 'number' && years >= 1 && years <= 50 ? Math.round(years) : 20,
     reinvest: typeof saved?.reinvest === 'boolean' ? saved.reinvest : true,
+    swing: typeof saved?.swing === 'number' && saved.swing >= 0 && saved.swing <= 60 ? saved.swing : undefined,
     scenarios: SCENARIOS.map((s, i) => ({
       name: s.name,
       priceGrowth: rate(saved?.growth?.[i]?.priceGrowth, s.priceGrowth),

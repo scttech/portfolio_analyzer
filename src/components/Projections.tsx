@@ -1,6 +1,8 @@
 import { LineChart } from '@mantine/charts';
 import { Alert, Group, NumberInput, Paper, SimpleGrid, Stack, Switch, Table, Text, Title } from '@mantine/core';
 import { money } from '../format';
+import type { Holding } from '../lib/types';
+import OutcomeRange from './OutcomeRange';
 import { project, readSettings, SCENARIOS, type ProjectionSettings, type YearPoint } from '../lib/projection';
 
 interface Props {
@@ -10,17 +12,21 @@ interface Props {
   onMonthly: (n: number | undefined) => void;
   settings?: ProjectionSettings;
   onSettings: (s: ProjectionSettings) => void;
+  holdings: Holding[];
+  /** Monthly dividend income wanted. */
+  goal?: number;
 }
 
 const compact = (n: number) => `$${Intl.NumberFormat('en-US', { notation: 'compact' }).format(n)}`;
 const SERIES = SCENARIOS.map((s, i) => ({ name: s.name, color: `var(--series-${i + 1})` }));
 
-export default function Projections({ value, income, monthly, onMonthly, settings, onSettings }: Props) {
-  const { years, reinvest, scenarios } = readSettings(settings);
+export default function Projections({ value, income, monthly, onMonthly, settings, onSettings, holdings, goal }: Props) {
+  const { years, reinvest, swing, scenarios } = readSettings(settings);
   const save = (patch: Partial<ProjectionSettings>) =>
     onSettings({
       years,
       reinvest,
+      swing,
       growth: scenarios.map(({ priceGrowth, dividendGrowth }) => ({ priceGrowth, dividendGrowth })),
       ...patch,
     });
@@ -157,6 +163,14 @@ export default function Projections({ value, income, monthly, onMonthly, setting
               </Text>
             )}
           </Paper>
+          <OutcomeRange
+            input={{ value, yieldPct, monthly, years, reinvest }}
+            middle={scenarios[1]}
+            holdings={holdings}
+            swing={swing}
+            onSwing={(n) => save({ swing: n })}
+            goal={goal}
+          />
         </>
       )}
     </Stack>

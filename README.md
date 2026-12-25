@@ -37,6 +37,11 @@ It costs one request per holding, plus one where payments jump enough that a spl
 The What you own tab adds up the companies inside your funds with the stocks you hold directly, lists funds that
 largely duplicate each other, and totals yearly fund fees. It costs one request per fund, reused for 30 days.
 
+## Where to put new money
+
+The Add money tab turns an amount into a list of purchases, using the mix from the Plan tab. It only buys, never
+sells, and can favor income. It uses saved prices; a fund without one costs 2 requests to look up.
+
 ## Deploy
 
 Every push to `main` runs the tests, builds and publishes to

@@ -5,7 +5,7 @@ import { ACCOUNTS, blendedYield, capitalFor, currentMix, deposit, GOALS, HORIZON
 import { ASSUMED_YIELD, CATEGORIES, CATEGORY_KEYS, categoryOf, examplesFor, type Category } from '../lib/categories';
 import { isStock, swapStocks } from '../lib/funds';
 import type { MarketCache } from '../lib/market';
-import { trailingAnnual } from '../lib/alphaVantage';
+import { known } from '../lib/newMoney';
 import type { Holding, Portfolio } from '../lib/types';
 
 // Loaded on demand with the chart library.
@@ -35,17 +35,6 @@ const AMOUNTS = [
   ['lumpSum', 'Extra cash to invest now'],
   ['incomeTarget', 'Monthly dividend income you want'],
 ] as const;
-
-/** Price and yield for a symbol, from your holdings or a saved lookup. */
-function known(symbol: string, holdings: Holding[], cache: MarketCache) {
-  const held = holdings.filter((h) => h.symbol === symbol);
-  const price = held.find((h) => h.price !== undefined)?.price ?? cache[symbol]?.price;
-  const annual =
-    held.find((h) => h.annualDividend !== undefined)?.annualDividend ??
-    (cache[symbol]?.payments ? trailingAnnual(cache[symbol].payments) : undefined);
-  const yieldPct = price && annual !== undefined ? (annual / price) * 100 : undefined;
-  return { price: price ?? (symbol === 'SPAXX' ? 1 : undefined), yieldPct };
-}
 
 export default function PlanView({ profile, portfolio, allHoldings, cache, onProfile, onCategory, onStock, onCreate }: Props) {
   const set = (patch: Partial<Profile>) => onProfile({ ...profile, ...patch });

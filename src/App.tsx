@@ -16,6 +16,7 @@ import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './li
 import type { Category } from './lib/categories';
 import { download } from './lib/download';
 import { csvFilename, portfolioCsv } from './lib/exportCsv';
+import { applyPurchases, type Purchase } from './lib/newMoney';
 import { applyMarket, applyToPortfolios, loadCache, sizeToTarget } from './lib/market';
 import { loadData, parseData, saveData, STORAGE_KEY } from './lib/storage';
 import type { Holding, Portfolio, PortfolioKind } from './lib/types';
@@ -26,6 +27,7 @@ const IncomeCalendar = lazy(() => import('./components/IncomeCalendar'));
 const FundCompare = lazy(() => import('./components/FundCompare'));
 const DividendHistory = lazy(() => import('./components/DividendHistory'));
 const Exposure = lazy(() => import('./components/Exposure'));
+const AddMoney = lazy(() => import('./components/AddMoney'));
 
 const initial = loadData();
 
@@ -112,6 +114,17 @@ export default function App() {
       });
       const untouched = keep.filter((h) => !picks.some((x) => x.symbol === h.symbol)).map((h) => ({ ...h }));
       p.holdings = [...untouched, ...bought];
+      setData((d) => ({ ...d, portfolios: [...d.portfolios, p] }));
+      setActiveId(p.id);
+      setTab('portfolio');
+    });
+  }
+
+  function createWithPurchases(purchases: Purchase[]) {
+    askName('New portfolio with these purchases', `${active.name} + new money`, (name) => {
+      const p = newPortfolio(name, 'potential');
+      const cache = loadCache();
+      p.holdings = applyPurchases(active.holdings, purchases).map((h) => applyMarket(h, cache[h.symbol]));
       setData((d) => ({ ...d, portfolios: [...d.portfolios, p] }));
       setActiveId(p.id);
       setTab('portfolio');
@@ -206,6 +219,7 @@ export default function App() {
           <Tabs.List mb="lg">
             <Tabs.Tab value="portfolio">Portfolio</Tabs.Tab>
             <Tabs.Tab value="plan">Plan</Tabs.Tab>
+            <Tabs.Tab value="add">Add money</Tabs.Tab>
             <Tabs.Tab value="projections">Projections</Tabs.Tab>
             <Tabs.Tab value="calendar">Income calendar</Tabs.Tab>
             <Tabs.Tab value="dividends">Dividends</Tabs.Tab>
@@ -225,6 +239,19 @@ export default function App() {
                 onCreate={createFromPlan}
               />
             )}
+          </Tabs.Panel>
+          <Tabs.Panel value="add">
+            <Suspense fallback={<Text>Loading…</Text>}>
+              {tab === 'add' && active && (
+                <AddMoney
+                  key={active.id}
+                  profile={data.profile ?? {}}
+                  holdings={active.holdings}
+                  allHoldings={data.portfolios.flatMap((p) => p.holdings)}
+                  onCreate={createWithPurchases}
+                />
+              )}
+            </Suspense>
           </Tabs.Panel>
           <Tabs.Panel value="projections">
             <Suspense fallback={<Text>Loading…</Text>}>

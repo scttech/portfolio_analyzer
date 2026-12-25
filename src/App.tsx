@@ -9,6 +9,7 @@ import CsvImport from './components/CsvImport';
 import Disclaimer from './components/Disclaimer';
 import HoldingsTable from './components/HoldingsTable';
 import MarketData from './components/MarketData';
+import Overview from './components/Overview';
 import { askName } from './components/NameForm';
 import PlanView from './components/PlanView';
 import Summary from './components/Summary';
@@ -36,7 +37,8 @@ const initial = loadData();
 export default function App() {
   const [data, setData] = useState(initial.data);
   const [activeId, setActiveId] = useState(data.portfolios[0]?.id);
-  const [tab, setTab] = useState<string | null>('portfolio');
+  // Start on the overview once there is something to summarize.
+  const [tab, setTab] = useState<string | null>(data.portfolios[0]?.holdings.length ? 'overview' : 'portfolio');
   const [warning, setWarning] = useState(initial.warning);
   const [backup, setBackup] = useState(loadBackupRecord);
 
@@ -231,6 +233,7 @@ export default function App() {
 
         <Tabs value={tab} onChange={setTab}>
           <Tabs.List mb="lg">
+            <Tabs.Tab value="overview">Overview</Tabs.Tab>
             <Tabs.Tab value="portfolio">Portfolio</Tabs.Tab>
             <Tabs.Tab value="plan">Plan</Tabs.Tab>
             <Tabs.Tab value="add">Add money</Tabs.Tab>
@@ -240,6 +243,12 @@ export default function App() {
             <Tabs.Tab value="exposure">What you own</Tabs.Tab>
             <Tabs.Tab value="compare">Compare</Tabs.Tab>
           </Tabs.List>
+          <Tabs.Panel value="overview">
+            {/* Mounted only when open, so it reads the latest saved lookups. */}
+            {tab === 'overview' && active && (
+              <Overview holdings={active.holdings} profile={data.profile ?? {}} onOpen={setTab} />
+            )}
+          </Tabs.Panel>
           <Tabs.Panel value="plan">
             {active && (
               <PlanView

@@ -48,6 +48,11 @@ largely duplicate each other, and totals yearly fund fees. It costs one request 
 The Add money tab turns an amount into a list of purchases, using the mix from the Plan tab. It only buys, never
 sells, and can favor income. It uses saved prices; a fund without one costs 2 requests to look up.
 
+## Overview
+
+The first tab lists dividend cuts, drift from your target mix, concentration, duplicate funds, fees and missing
+figures, from saved data only. Checks without enough data say so.
+
 ## Backups
 
 Data lives only in the browser. The app asks you to download a backup when you have none, or after you change

@@ -1,0 +1,138 @@
+import { currentMix, suggest, type Profile } from './allocation';
+import { CATEGORIES, CATEGORY_KEYS } from './categories';
+import { dividendRecord, verdict } from './dividendGrowth';
+import { duplicates, exposure, fees, positions } from './lookThrough';
+import type { MarketCache } from './market';
+import { summarize } from './portfolio';
+import type { Holding } from './types';
+
+export const LIMITS = {
+  /** Points a category may sit from its target. */
+  drift: 10,
+  overlap: 0.6,
+  expenseRatio: 0.005,
+  oneCompany: 0.1,
+};
+
+/** "unknown" means there is not enough data to say all is well. */
+export type Status = 'attention' | 'ok' | 'unknown';
+
+export interface Check {
+  title: string;
+  status: Status;
+  detail: string;
+  /** Tab with the full picture. */
+  tab: 'dividends' | 'exposure' | 'add' | 'plan' | 'portfolio';
+}
+
+const percent = (n: number) => `${Math.round(n * 100)}%`;
+const list = (items: string[], most = 5) =>
+  items.length > most ? `${items.slice(0, most).join(', ')} and ${items.length - most} more` : items.join(', ');
+
+/** Nothing found is only good news if everything was looked at. */
+const nothingFound = (checked: number, of: number, what: string, fine: string): Pick<Check, 'status' | 'detail'> =>
+  checked >= of
+    ? { status: 'ok', detail: fine }
+    : { status: 'unknown', detail: checked ? `${fine} Only ${checked} of ${of} ${what} checked.` : `No ${what} checked yet.` };
+
+function dividendCheck(holdings: Holding[], cache: MarketCache, now: Date): Check | undefined {
+  const symbols = [...new Set(holdings.filter((h) => !h.cash).map((h) => h.symbol))];
+  if (!symbols.length) return undefined;
+  const records = symbols.flatMap((symbol) => {
+    const record = dividendRecord(cache[symbol], now);
+    return record ? [{ symbol, verdict: verdict(record) }] : [];
+  });
+  const falling = records.filter((r) => r.verdict === 'falling').map((r) => r.symbol);
+  return {
+    title: 'Dividend cuts',
+    tab: 'dividends',
+    ...(falling.length
+      ? { status: 'attention', detail: `Recently cut or stopped: ${list(falling)}.` }
+      : nothingFound(records.length, symbols.length, 'holdings', 'No recent cuts found.')),
+  };
+}
+
+function mixCheck(holdings: Holding[], profile: Profile): Check {
+  const base = { title: 'Target mix', tab: 'add' } as const;
+  const target = suggest(profile);
+  if (!target) return { ...base, tab: 'plan', status: 'unknown', detail: 'Answer the questions on the Plan tab to set a target.' };
+  const current = currentMix(holdings);
+  if (!current.total) return { ...base, tab: 'plan', status: 'unknown', detail: 'No holdings with both a price and a category.' };
+  const off = CATEGORY_KEYS.map((k) => ({ k, gap: (current.values[k] / current.total) * 100 - target.mix[k] }))
+    .filter((x) => Math.abs(x.gap) >= LIMITS.drift)
+    .sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
+  const left = current.unassigned > 0 || current.unpriced > 0 ? ' Holdings without a price or category are left out.' : '';
+  if (off.length) {
+    const words = off.map((x) => `${CATEGORIES[x.k]} ${Math.round(Math.abs(x.gap))} points ${x.gap > 0 ? 'over' : 'under'}`);
+    return { ...base, status: 'attention', detail: `${list(words, 3)}.${left}` };
+  }
+  return { ...base, status: left ? 'unknown' : 'ok', detail: `Within ${LIMITS.drift} points of your suggested mix.${left}` };
+}
+
+export function overview(holdings: Holding[], profile: Profile, cache: MarketCache, now = new Date()) {
+  const summary = summarize(holdings);
+  const { positions: held, unpriced } = positions(holdings, cache);
+  const funds = held.filter((p) => p.kind === 'fund');
+  const fee = fees(held);
+  const looked = funds.filter((p) => p.profile?.holdings.length);
+  const checks: Check[] = [];
+
+  if (summary.missingPrice || summary.missingDividend) {
+    checks.push({
+      title: 'Missing figures',
+      status: 'attention',
+      detail: `Totals are incomplete: ${summary.missingPrice} without a price, ${summary.missingDividend} without a dividend.`,
+      tab: 'portfolio',
+    });
+  }
+  const dividends = dividendCheck(holdings, cache, now);
+  if (dividends) checks.push(dividends);
+  if (holdings.length) checks.push(mixCheck(holdings, profile));
+
+  // A single company, counting what sits inside funds.
+  const seen = exposure(held);
+  const top = seen.companies[0];
+  if (top) {
+    const share = seen.total ? top.total / seen.total : 0;
+    checks.push({
+      title: 'One company',
+      tab: 'exposure',
+      ...(share >= LIMITS.oneCompany
+        ? { status: 'attention', detail: `${top.symbol} is at least ${percent(share)} of the portfolio.` }
+        : nothingFound(looked.length, funds.length, 'funds', `No company found at ${percent(LIMITS.oneCompany)} or more.`)),
+    });
+  } else if (funds.length) {
+    checks.push({ title: 'One company', tab: 'exposure', status: 'unknown', detail: 'No funds checked yet.' });
+  }
+
+  if (funds.length > 1) {
+    const pairs = duplicates(held, LIMITS.overlap).map((p) => `${p.a.symbol} and ${p.b.symbol} (${percent(p.weight)})`);
+    checks.push({
+      title: 'Duplicate funds',
+      tab: 'exposure',
+      ...(pairs.length
+        ? { status: 'attention', detail: `Largely the same: ${list(pairs, 3)}.` }
+        : nothingFound(looked.length, funds.length, 'funds', 'No heavily overlapping pair found.')),
+    });
+  }
+  if (funds.length) {
+    const costly = fee.rows.filter((r) => r.ratio >= LIMITS.expenseRatio).map((r) => `${r.symbol} ${(r.ratio * 100).toFixed(2)}%`);
+    const limit = `${(LIMITS.expenseRatio * 100).toFixed(2)}%`;
+    checks.push({
+      title: 'Fund fees',
+      tab: 'exposure',
+      ...(costly.length
+        ? { status: 'attention', detail: `Charging ${limit} a year or more: ${list(costly)}.` }
+        : nothingFound(fee.rows.length, funds.length, 'funds', `No fund found charging ${limit} or more.`)),
+    });
+  }
+
+  const order: Record<Status, number> = { attention: 0, unknown: 1, ok: 2 };
+  checks.sort((a, b) => order[a.status] - order[b.status]);
+  return {
+    summary,
+    checks,
+    fees: fee.rows.length ? { yearly: fee.cost, complete: fee.rows.length === funds.length } : undefined,
+    unpriced,
+  };
+}

@@ -63,10 +63,13 @@ const gather = (pairs: [string | undefined, number][]) => {
   return out;
 };
 
+/** A holding with no shares yet still has a make-up. */
+const asHeld = (holdings: Holding[]) => holdings.map((h) => ({ ...h, shares: h.shares || 1e-9 }));
+
 /** What is not saved yet and would make a suggestion more complete. */
 export function missingData(holdings: Holding[], cache: MarketCache) {
   const { usable, left } = lines(holdings);
-  const kinds = new Map(positions(holdings, cache).positions.map((p) => [p.symbol, p.kind]));
+  const kinds = new Map(positions(asHeld(holdings), cache).positions.map((p) => [p.symbol, p.kind]));
   const symbols = usable.map((l) => l.symbol).filter((s) => kinds.get(s) !== 'cash');
   return {
     /** No price or dividend, so they cannot be added to at all. */
@@ -84,8 +87,7 @@ export function missingData(holdings: Holding[], cache: MarketCache) {
 /** What the choosing works from: each holding's make-up and the order to try them in. */
 function prepare(holdings: Holding[], cache: MarketCache, rules: Rules, now: Date) {
   const { usable } = lines(holdings);
-  // A holding with no shares yet still has a make-up.
-  const held = positions(holdings.map((h) => ({ ...h, shares: h.shares || 1e-9 })), cache).positions;
+  const held = positions(asHeld(holdings), cache).positions;
   const info = new Map(
     held.map((p) => {
       let companies: Parts = new Map();

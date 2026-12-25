@@ -13,18 +13,29 @@ import SymbolLink from './SymbolLink';
 const percent = (n: number) => `${(n * 100).toFixed(2)}%`;
 const cents = (n: number) => Math.round(n * 100) / 100;
 
+interface Props {
+  holdings: Holding[];
+  allHoldings: Holding[];
+  provider?: 'any' | 'fidelity';
+  incomeGoal?: number;
+}
+
 /** Tries out balances without touching the holdings. Nothing here is saved. */
-export default function YieldWhatIf({ holdings, incomeGoal }: { holdings: Holding[]; incomeGoal?: number }) {
+export default function YieldWhatIf({ holdings, allHoldings, provider, incomeGoal }: Props) {
   const [target, setTarget] = useState<number | string>('');
   const [changed, setChanged] = useState<Record<string, number | string>>({});
   const [otherYield, setOtherYield] = useState<number | string>('');
   const [otherAmount, setOtherAmount] = useState<number | string>('');
-  const { usable, left } = lines(holdings);
+  /** Funds not held that a suggestion brought in. */
+  const [outside, setOutside] = useState<Holding[]>([]);
+  const extra = outside.filter((o) => !holdings.some((h) => h.symbol === o.symbol));
+  const { usable, left } = lines([...holdings, ...extra]);
+  const notHeld = new Set(extra.map((h) => h.symbol));
   // Worked out once per change to the holdings, so dragging a slider stays smooth.
   const flags = useMemo(() => {
     const cache = loadCache();
-    return new Map(lines(holdings).usable.map((l) => [l.symbol, safety(cache[l.symbol], l.price)]));
-  }, [holdings]);
+    return new Map(lines([...holdings, ...outside]).usable.map((l) => [l.symbol, safety(cache[l.symbol], l.price)]));
+  }, [holdings, outside]);
 
   if (!usable.length) {
     return <Alert color="blue">Add holdings with a price and a dividend to try out balances.</Alert>;
@@ -67,6 +78,7 @@ export default function YieldWhatIf({ holdings, incomeGoal }: { holdings: Holdin
               variant="default"
               onClick={() => {
                 setChanged({});
+                setOutside([]);
                 setOtherAmount('');
               }}
             >
@@ -110,11 +122,14 @@ export default function YieldWhatIf({ holdings, incomeGoal }: { holdings: Holdin
 
       <SuggestAdds
         holdings={holdings}
+        allHoldings={allHoldings}
+        provider={provider}
         targetText={target}
         onTarget={setTarget}
         defaultIncome={incomeGoal === undefined ? undefined : incomeGoal * 12}
-        onApply={(balances) => {
+        onApply={(balances, funds) => {
           setChanged(balances);
+          setOutside(funds);
           setOtherAmount('');
         }}
       />
@@ -165,7 +180,7 @@ export default function YieldWhatIf({ holdings, incomeGoal }: { holdings: Holdin
                   thumbLabel={`What-if balance slider for ${l.symbol}`}
                 />
                 <Text size="xs" c="dimmed" mt={4}>
-                  now {money(l.value)}
+                  {notHeld.has(l.symbol) ? 'not held' : `now ${money(l.value)}`}
                 </Text>
                 </>
               ),

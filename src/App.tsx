@@ -332,7 +332,15 @@ export default function App() {
           </Tabs.Panel>
           <Tabs.Panel value="whatif">
             {/* Stays mounted, so trial balances survive a look at another view. */}
-            {active && <YieldWhatIf key={active.id} holdings={active.holdings} incomeGoal={data.profile?.incomeTarget} />}
+            {active && (
+              <YieldWhatIf
+                key={active.id}
+                holdings={active.holdings}
+                allHoldings={data.portfolios.flatMap((p) => p.holdings)}
+                provider={data.profile?.provider}
+                incomeGoal={data.profile?.incomeTarget}
+              />
+            )}
           </Tabs.Panel>
           <Tabs.Panel value="add">
             <Suspense fallback={<Text>Loading…</Text>}>

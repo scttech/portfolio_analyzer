@@ -1,4 +1,4 @@
-import { Group, Paper, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
+import { Group, Paper, SimpleGrid, Text, ThemeIcon } from '@mantine/core';
 import { IconCalendarMonth, IconCoins, IconPercentage, IconWallet } from '@tabler/icons-react';
 import { money } from '../format';
 import { ACCOUNT_TYPES, TAX_NOTES, type AccountType } from '../lib/accounts';
@@ -18,29 +18,32 @@ export default function Summary({ summary, account }: Props) {
   ] as const;
 
   return (
-    <Stack gap="xs">
-    <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }}>
-      {cards.map(([label, value, Icon]) => (
-        <Paper key={label} p="md">
-          <Group justify="space-between" wrap="nowrap">
-            <Text size="sm" c="dimmed">
-              {label}
-            </Text>
-            <ThemeIcon variant="light" aria-hidden>
-              <Icon size={18} />
-            </ThemeIcon>
-          </Group>
-          <Text fz={26} fw={700} className="figures">
-            {value}
-          </Text>
-        </Paper>
-      ))}
-    </SimpleGrid>
-    {account && (
-      <Text size="sm" c="dimmed">
-        {ACCOUNT_TYPES[account]} account. {TAX_NOTES[account]}
-      </Text>
-    )}
-    </Stack>
+    <>
+      {/* Stays in view while you work down the holdings. */}
+      <Paper pos="sticky" top={0} p="sm" shadow="md" style={{ zIndex: 10 }}>
+        <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm" verticalSpacing="xs">
+          {cards.map(([label, value, Icon]) => (
+            <div key={label}>
+              <Group gap="xs" wrap="nowrap">
+                <ThemeIcon variant="light" size="sm" visibleFrom="sm" aria-hidden>
+                  <Icon size={14} />
+                </ThemeIcon>
+                <Text fz={{ base: 'xs', sm: 'sm' }} c="dimmed">
+                  {label}
+                </Text>
+              </Group>
+              <Text fz={{ base: 'md', sm: 26 }} fw={700} className="figures">
+                {value}
+              </Text>
+            </div>
+          ))}
+        </SimpleGrid>
+      </Paper>
+      {account && (
+        <Text size="sm" c="dimmed">
+          {ACCOUNT_TYPES[account]} account. {TAX_NOTES[account]}
+        </Text>
+      )}
+    </>
   );
 }

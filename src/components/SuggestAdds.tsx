@@ -1,27 +1,32 @@
-import { Alert, Button, Checkbox, List, NativeSelect, NumberInput, Paper, SegmentedControl, SimpleGrid, Table, Text, Title } from '@mantine/core';
-import { useMemo, useState } from 'react';
+import { Alert, Button, Checkbox, Group, List, MultiSelect, NativeSelect, NumberInput, Paper, SegmentedControl, SimpleGrid, Table, Text, Title } from '@mantine/core';
+import { useState } from 'react';
 import { money } from '../format';
 import { loadCache } from '../lib/market';
+import { defaultOutside, lookupOutside, OUTSIDE_CHOICES, outsideHoldings, pendingLookups } from '../lib/outsideFunds';
 import { safety } from '../lib/safety';
 import { allocate, missingData, PREFERENCES, suggestAdds, type Preference } from '../lib/suggestAdds';
 import type { Holding } from '../lib/types';
+import { usage } from '../lib/usage';
 import { lines } from '../lib/whatIf';
 
 interface Props {
   holdings: Holding[];
+  /** Every portfolio's holdings, for prices already known. */
+  allHoldings: Holding[];
+  provider?: 'any' | 'fidelity';
   /** The target yield field's contents, in percent. It is the same field as the one at the top. */
   targetText: number | string;
   onTarget: (v: number | string) => void;
   /** Yearly income to start from, such as the goal set on the Plan tab. */
   defaultIncome?: number;
-  /** New balances by symbol, replacing any trial ones. */
-  onApply: (balances: Record<string, number>) => void;
+  /** New balances by symbol, replacing any trial ones, and any funds in them that are not held. */
+  onApply: (balances: Record<string, number>, outside: Holding[]) => void;
 }
 
 interface Result {
   good: boolean;
   headline: string;
-  rows: { symbol: string; change: number; balance: number; share: number; income: number }[];
+  rows: { symbol: string; change: number; balance: number; share: number; income: number; outside?: boolean }[];
   notes: string[];
 }
 
@@ -30,7 +35,7 @@ const share = (v: number | string) => (typeof v === 'number' && v > 0 ? v / 100 
 const percent = (n: number) => `${(n * 100).toFixed(2)}%`;
 const cents = (n: number) => Math.round(n * 100) / 100;
 
-export default function SuggestAdds({ holdings, targetText, onTarget, defaultIncome, onApply }: Props) {
+export default function SuggestAdds({ holdings, allHoldings, provider, targetText, onTarget, defaultIncome, onApply }: Props) {
   const [aim, setAim] = useState<'income' | 'yield'>('income');
   const [incomeText, setIncome] = useState<number | string>(defaultIncome ?? '');
   const [fromScratch, setFromScratch] = useState(false);
@@ -41,12 +46,24 @@ export default function SuggestAdds({ holdings, targetText, onTarget, defaultInc
   const [budget, setBudget] = useState<number | string>('');
   const [skipFlagged, setSkipFlagged] = useState(true);
   const [result, setResult] = useState<Result>();
+  const [outside, setOutside] = useState(false);
+  /** The funds chosen, once the starting list has been changed. */
+  const [picked, setPicked] = useState<string[]>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
 
   const byIncome = aim === 'income';
   const scratch = byIncome && fromScratch;
   const typed = byIncome ? incomeText : targetText;
   const goal = typeof typed === 'number' && typed > 0 ? (byIncome ? typed : typed / 100) : undefined;
-  const gaps = useMemo(() => missingData(holdings, loadCache()), [holdings]);
+  // Read on each render, so lookups made anywhere show at once.
+  const saved = loadCache();
+  const held = new Set(holdings.map((h) => h.symbol));
+  const chosen = outside ? (picked ?? defaultOutside(provider)).filter((s) => !held.has(s)) : [];
+  const extra = outsideHoldings(chosen, holdings, allHoldings, saved);
+  const considered = [...holdings, ...extra.ready];
+  const gaps = missingData(considered, saved);
+  const lookup = pendingLookups(chosen, saved, prefer !== 'yield');
   // Only what matters for the settings chosen.
   const missing = [
     { what: 'Price or dividend (left out altogether)', list: gaps.figures },
@@ -55,10 +72,16 @@ export default function SuggestAdds({ holdings, targetText, onTarget, defaultInc
     { what: 'Price history (ranking)', list: prefer === 'yield' ? [] : gaps.history },
   ].filter((m) => m.list.length);
 
+  async function fetchOutside() {
+    setBusy(true);
+    setMessage(await lookupOutside(lookup.pending, prefer !== 'yield'));
+    setBusy(false);
+  }
+
   function run() {
     if (goal === undefined) return;
     const cache = loadCache();
-    const { usable } = lines(holdings);
+    const { usable } = lines(considered);
     const flagged = usable.filter((l) => safety(cache[l.symbol], l.price)?.level === 'warning').map((l) => l.symbol);
     const rules = {
       prefer,
@@ -73,13 +96,13 @@ export default function SuggestAdds({ holdings, targetText, onTarget, defaultInc
         ? [`Held back by ${r.blocked.slice(0, 4).join(', ')}${r.blocked.length > 4 ? ` and ${r.blocked.length - 4} more` : ''}.`]
         : []),
       ...(r.unchecked.length
-        ? [`Company or sector data is missing for ${names(r.unchecked)}, so those limits were not fully checked. Fetch everything under Holdings, Data fills this in.`]
+        ? [`Company or sector data is missing for ${names(r.unchecked)}, so those limits were not fully checked.`]
         : []),
       ...(r.noHistory.length ? [`No price history for ${names(r.noHistory)}, so they were ranked last.`] : []),
     ];
 
     if (scratch) {
-      const r = allocate(holdings, cache, { ...rules, income: goal });
+      const r = allocate(considered, cache, { ...rules, income: goal });
       const now = new Map(usable.map((l) => [l.symbol, l.value]));
       const gap = r.total - r.have;
       setResult({
@@ -89,7 +112,7 @@ export default function SuggestAdds({ holdings, targetText, onTarget, defaultInc
               gap > 0.005 ? `${money(gap)} more than you have` : `within what you have, leaving ${money(-gap)}`
             }.`
           : `The limits only let ${Math.floor(r.placed * 100)}% of the money be placed, so there is no full split. Raise or clear a limit.`,
-        rows: r.rows.map((x) => ({ ...x, change: x.balance - now.get(x.symbol)! })),
+        rows: r.rows.map((x) => ({ ...x, change: x.balance - now.get(x.symbol)!, outside: !held.has(x.symbol) })),
         notes: [
           ...(r.dropped.length ? [`Not in the split, so their balance is set to zero: ${names(r.dropped)}.`] : []),
           ...(r.complete ? ['Getting there means selling. In a taxable account, selling at a gain can be taxed.'] : []),
@@ -98,12 +121,15 @@ export default function SuggestAdds({ holdings, targetText, onTarget, defaultInc
       });
       if (r.complete) {
         const split = new Map(r.rows.map((x) => [x.symbol, x.balance]));
-        onApply(Object.fromEntries(usable.map((l) => [l.symbol, cents(split.get(l.symbol) ?? 0)])));
+        onApply(
+          Object.fromEntries(usable.map((l) => [l.symbol, cents(split.get(l.symbol) ?? 0)])),
+          extra.ready.filter((h) => split.has(h.symbol)),
+        );
       }
       return;
     }
 
-    const r = suggestAdds(holdings, cache, { ...rules, ...(byIncome ? { income: goal } : { target: goal }) });
+    const r = suggestAdds(considered, cache, { ...rules, ...(byIncome ? { income: goal } : { target: goal }) });
     const wanted = byIncome ? `${money(goal)} a year` : percent(goal);
     const got = byIncome ? `${money(r.income)} a year` : percent(r.yield);
     setResult({
@@ -119,10 +145,13 @@ export default function SuggestAdds({ holdings, targetText, onTarget, defaultInc
           : r.adds.length
             ? `The limits allow ${money(r.spent)}, which reaches ${got} of ${wanted}:`
             : 'The limits leave no room to add anything.',
-      rows: r.adds.map((a) => ({ ...a, change: a.amount })),
+      rows: r.adds.map((a) => ({ ...a, change: a.amount, outside: !held.has(a.symbol) })),
       notes: caveats(r),
     });
-    onApply(Object.fromEntries(r.adds.map((a) => [a.symbol, cents(a.balance)])));
+    onApply(
+      Object.fromEntries(r.adds.map((a) => [a.symbol, cents(a.balance)])),
+      extra.ready.filter((h) => r.adds.some((a) => a.symbol === h.symbol)),
+    );
   }
 
   return (
@@ -131,8 +160,8 @@ export default function SuggestAdds({ holdings, targetText, onTarget, defaultInc
         Suggest balances for me
       </Title>
       <Text size="sm" c="dimmed" mb="sm">
-        Works out how to split money among the holdings you already have to reach your goal, inside these limits. Clear
-        a limit to drop it.
+        Works out how to split money among your holdings, and other funds if you include them, to reach your goal
+        inside these limits. Clear a limit to drop it.
       </Text>
       <SegmentedControl
         aria-label="Aim for"
@@ -199,6 +228,50 @@ export default function SuggestAdds({ holdings, targetText, onTarget, defaultInc
         <NumberInput label="Most in one sector" description="Counting what funds hold" suffix="%" min={0} max={100} value={maxSector} onChange={setMaxSector} />
       </SimpleGrid>
       <Checkbox label="Skip holdings with dividend warnings" checked={skipFlagged} onChange={(e) => setSkipFlagged(e.currentTarget.checked)} mb="sm" />
+      <Checkbox
+        label="Also consider dividend funds I don't own"
+        checked={outside}
+        onChange={(e) => {
+          setOutside(e.currentTarget.checked);
+          setResult(undefined);
+        }}
+        mb="sm"
+      />
+      {outside && (
+        <>
+          <MultiSelect
+            label="Funds to consider"
+            description="Examples, not recommendations. Add or remove any."
+            data={OUTSIDE_CHOICES.filter((s) => !held.has(s))}
+            value={chosen}
+            onChange={setPicked}
+            searchable
+            clearable
+            mb="sm"
+          />
+          {extra.waiting.length > 0 && (
+            <Text size="sm" mb="xs">
+              Not considered for lack of a saved price and dividend: {names(extra.waiting)}.
+              {!lookup.pending.length && ' Looking them up needs an API key, saved under Holdings, Data.'}
+            </Text>
+          )}
+          {lookup.pending.length > 0 && (
+            <Group mb="sm">
+              <Button variant="default" onClick={fetchOutside} loading={busy}>
+                Look up {lookup.pending.length === 1 ? lookup.pending[0] : `${lookup.pending.length} funds`}
+              </Button>
+              {lookup.requests > 0 && (
+                <Text size="sm">
+                  About {lookup.requests} Alpha Vantage {lookup.requests === 1 ? 'request' : 'requests'}; {usage().remaining} left today.
+                </Text>
+              )}
+            </Group>
+          )}
+          <Text size="sm" role="status">
+            {message}
+          </Text>
+        </>
+      )}
       {missing.length > 0 && (
         <Alert color="blue" mb="sm" title="Some information is missing">
           <List size="sm">
@@ -210,7 +283,7 @@ export default function SuggestAdds({ holdings, targetText, onTarget, defaultInc
           </List>
           <Text size="sm" mt="xs">
             Suggest still works without it, but the result is less reliable. Fetch everything under Holdings, Data fills
-            in most of it.
+            in most of it for your holdings{outside ? '; the Look up button covers other funds' : ''}.
           </Text>
         </Alert>
       )}
@@ -245,7 +318,14 @@ export default function SuggestAdds({ holdings, targetText, onTarget, defaultInc
                 <Table.Tbody>
                   {result.rows.map((x) => (
                     <Table.Tr key={x.symbol}>
-                      <Table.Th scope="row">{x.symbol}</Table.Th>
+                      <Table.Th scope="row">
+                        {x.symbol}
+                        {x.outside && (
+                          <Text size="xs" c="dimmed">
+                            not held
+                          </Text>
+                        )}
+                      </Table.Th>
                       <Table.Td ta="right">
                         {x.change > 0 ? '+' : ''}
                         {money(x.change)}

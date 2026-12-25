@@ -16,6 +16,7 @@ import { askName } from './components/NameForm';
 import PlanView from './components/PlanView';
 import Summary from './components/Summary';
 import ThemeToggle from './components/ThemeToggle';
+import YieldWhatIf from './components/YieldWhatIf';
 import { ACCOUNT_TYPES, isAccountType } from './lib/accounts';
 import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './lib/portfolio';
 import type { Category } from './lib/categories';
@@ -328,6 +329,10 @@ export default function App() {
                 onCreate={createFromPlan}
               />
             )}
+          </Tabs.Panel>
+          <Tabs.Panel value="whatif">
+            {/* Stays mounted, so trial balances survive a look at another view. */}
+            {active && <YieldWhatIf key={active.id} holdings={active.holdings} incomeGoal={data.profile?.incomeTarget} />}
           </Tabs.Panel>
           <Tabs.Panel value="add">
             <Suspense fallback={<Text>Loading…</Text>}>

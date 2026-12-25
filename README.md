@@ -79,6 +79,12 @@ Use **New current portfolio** to keep each real account separate. When a broker 
 
 With two or more current portfolios that have holdings, **All accounts** appears at the top of the portfolio list. Every view then works on them added together, and Overview and Portfolio also show a breakdown by account. It is read only: choose an account to edit or import. Where accounts have different prices or dividends for a symbol, a typed figure wins, then the newest. Potential portfolios are not included.
 
+## Yield what-if
+
+Under **Planning**, type or slide the dollar balance of any holding and watch the yield and income move. Enter a target yield to see how much adding to one holding, or to something you do not hold yet, would take to reach it. Your holdings are not changed and nothing is saved. The yield, income and balance stay at the top of the screen as you scroll.
+
+**Suggest balances for me** fills in the balances itself and lists the split: change, balance, share and yearly income for each holding. Aim for a **yearly income** (starting from your Plan tab goal) or a yield. **Add new money** never sells. **Reallocate everything** (income only) shows how to split money from the start, how much it takes and how that compares with what you have; reaching it would mean selling. It favors the highest yield, the best past return or the smallest past swings, within limits on how much may sit in one holding, company or sector (counting what funds hold) and, if you like, a budget for new money. It uses only holdings you already have and skips those with dividend warnings unless you say otherwise. It names what it could not check for lack of lookups.
+
 ## Finding your way
 
 Views are grouped: **Overview**; **Holdings** (Portfolio, What you own, Data); **Planning** (Plan, Add money,

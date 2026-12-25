@@ -15,6 +15,7 @@ export const GROUPS: Group[] = [
     name: 'Planning',
     tabs: [
       ['plan', 'Plan'],
+      ['whatif', 'Yield what-if'],
       ['add', 'Add money'],
       ['projections', 'Projections'],
     ],

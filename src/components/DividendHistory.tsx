@@ -1,8 +1,10 @@
 import { BarChart } from '@mantine/charts';
-import { Alert, Badge, Box, Button, Group, Paper, Stack, Table, Text, Title, UnstyledButton } from '@mantine/core';
+import { Alert, Badge, Box, Button, Group, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { money } from '../format';
+import DataTable from './DataTable';
+import LimitNote from './LimitNote';
 import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
 import { afterMassive, updateFromMassive } from '../lib/massive';
@@ -150,6 +152,13 @@ export default function DividendHistory({ holdings, onData }: Props) {
         </Text>
       </Paper>
 
+      {requests > 0 && !busy && (
+        <LimitNote
+          hasKey={Boolean(key)}
+          missing={`dividend history for ${symbols.filter((s) => dividendSteps(estimate[s])).join(', ')}`}
+        />
+      )}
+
       {falling.length > 0 && (
         <Alert color="red" title={`Dividends recently cut: ${falling.map((r) => r.symbol).join(', ')}`}>
           Together that is {money(falling.reduce((s, r) => s + (r.income ?? 0), 0))} of the {money(income)} yearly income
@@ -164,46 +173,56 @@ export default function DividendHistory({ holdings, onData }: Props) {
               Weighted by income, dividends per share have grown {percent(averageGrowth)} a year over 5 years.
             </Text>
           )}
-          <Table.ScrollContainer minWidth={520}>
-            <Table striped highlightOnHover className="figures">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Symbol</Table.Th>
-                  <Table.Th>Record</Table.Th>
-                  <Table.Th ta="right">Yearly income</Table.Th>
-                  <Table.Th ta="right">1 year</Table.Th>
-                  <Table.Th ta="right">5 years</Table.Th>
-                  <Table.Th ta="right">10 years</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {known.map((r) => (
-                  <Table.Tr key={r.symbol}>
-                    <Table.Th scope="row">
-                      <UnstyledButton
-                        fw={700}
-                        fz="sm"
-                        td="underline"
-                        aria-pressed={r.symbol === chosen?.symbol}
-                        onClick={() => setSelected(r.symbol)}
-                      >
-                        {r.symbol}
-                      </UnstyledButton>
-                    </Table.Th>
-                    <Table.Td>
-                      <Badge variant="light" color={BADGES[r.status!].color}>
-                        {BADGES[r.status!].label}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td ta="right">{r.income === undefined ? '—' : money(r.income)}</Table.Td>
-                    <Table.Td ta="right">{percent(r.record!.growth[1])}</Table.Td>
-                    <Table.Td ta="right">{percent(r.record!.growth[5])}</Table.Td>
-                    <Table.Td ta="right">{percent(r.record!.growth[10])}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+          <DataTable
+            rows={known}
+            rowKey={(r) => r.symbol}
+            search={(r) => r.symbol}
+            searchLabel="Find a symbol"
+            filters={[
+              {
+                label: 'Record',
+                options: Object.entries(BADGES).map(([status, badge]) => ({
+                  label: badge.label,
+                  test: (r: (typeof known)[number]) => r.status === status,
+                })),
+              },
+            ]}
+            minWidth={520}
+            columns={[
+              {
+                label: 'Symbol',
+                value: (r) => r.symbol,
+                cell: (r) => (
+                  <UnstyledButton
+                    fw={700}
+                    fz="sm"
+                    td="underline"
+                    aria-pressed={r.symbol === chosen?.symbol}
+                    onClick={() => setSelected(r.symbol)}
+                  >
+                    {r.symbol}
+                  </UnstyledButton>
+                ),
+              },
+              {
+                label: 'Record',
+                // Worst first, in the legend's order.
+                value: (r) => Object.keys(BADGES).indexOf(r.status!),
+                cell: (r) => (
+                  <Badge variant="light" color={BADGES[r.status!].color}>
+                    {BADGES[r.status!].label}
+                  </Badge>
+                ),
+              },
+              { label: 'Yearly income', right: true, value: (r) => r.income, cell: (r) => (r.income === undefined ? '—' : money(r.income)) },
+              ...([1, 5, 10] as const).map((n) => ({
+                label: n === 1 ? '1 year' : `${n} years`,
+                right: true,
+                value: (r: (typeof known)[number]) => r.record!.growth[n],
+                cell: (r: (typeof known)[number]) => percent(r.record!.growth[n]),
+              })),
+            ]}
+          />
           <Stack component="dl" aria-label="What each record means" gap={6} mt="sm" mb={0}>
             {Object.values(BADGES).map((badge) => (
               <Group key={badge.label} wrap="nowrap" align="flex-start" gap="sm">
@@ -251,29 +270,19 @@ export default function DividendHistory({ holdings, onData }: Props) {
             barProps={{ radius: [4, 4, 0, 0], maxBarSize: 36 }}
             yAxisProps={{ width: 60 }}
           />
-          <Table mt="md" className="figures">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Year</Table.Th>
-                <Table.Th ta="right">Per share</Table.Th>
-                <Table.Th ta="right">Payments</Table.Th>
-                <Table.Th ta="right">Change</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {[...record.years].reverse().map((y) => (
-                <Table.Tr key={y.year}>
-                  <Table.Th scope="row">{y.year}</Table.Th>
-                  <Table.Td ta="right">{money(y.total)}</Table.Td>
-                  <Table.Td ta="right">{y.count}</Table.Td>
-                  <Table.Td ta="right">
-                    {percent(y.change)}
-                    {y.cut && ' (cut)'}
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+          <Box mt="md">
+            <DataTable
+              key={chosen.symbol}
+              rows={[...record.years].reverse()}
+              rowKey={(y) => y.year}
+              columns={[
+                { label: 'Year', value: (y) => y.year, cell: (y) => y.year },
+                { label: 'Per share', right: true, value: (y) => y.total, cell: (y) => money(y.total) },
+                { label: 'Payments', right: true, value: (y) => y.count, cell: (y) => y.count },
+                { label: 'Change', right: true, value: (y) => y.change, cell: (y) => `${percent(y.change)}${y.cut ? ' (cut)' : ''}` },
+              ]}
+            />
+          </Box>
         </Paper>
       )}
     </Stack>

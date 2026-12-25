@@ -1,7 +1,9 @@
-import { Alert, Button, Group, Paper, SimpleGrid, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { money } from '../format';
+import DataTable from './DataTable';
+import LimitNote from './LimitNote';
 import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey } from '../lib/apiKey';
 import { duplicates, exposure, fees, fundsToFetch, lookupProfiles, positions } from '../lib/lookThrough';
@@ -32,7 +34,6 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
 
 export default function Exposure({ holdings }: { holdings: Holding[] }) {
   const [cache, setCache] = useState(loadCache);
-  const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -83,10 +84,8 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
 
   const e = exposure(list);
   const fee = fees(list);
-  const pairs = duplicates(list).slice(0, 10);
+  const pairs = duplicates(list);
   const share = (n: number) => percent(e.total ? n / e.total : 0);
-  const text = search.trim().toLowerCase();
-  const matches = e.companies.filter((c) => !text || c.symbol.toLowerCase().includes(text) || c.name.toLowerCase().includes(text));
   const top10 = e.companies.slice(0, 10).reduce((s, c) => s + c.total, 0);
   const noData = list.filter((p) => p.kind === 'fund' && p.profile === null).map((p) => p.symbol);
   const directly = list.filter((p) => p.kind === 'stock').map((p) => p.symbol);
@@ -121,6 +120,8 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
         </Text>
       </Paper>
 
+      {pending.length > 0 && !busy && <LimitNote hasKey={Boolean(key)} missing={`holdings and fees for ${pending.join(', ')}`} />}
+
       {(pending.length > 0 || noData.length > 0 || unpriced.length > 0) && (
         <Alert color="blue" title="This picture is incomplete">
           {pending.length > 0 && `Not looked up yet: ${pending.join(', ')}. `}
@@ -149,26 +150,29 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
             hold, {share(e.cash)} in cash, {share(e.other)} in bonds and other fund assets without a symbol, and{' '}
             {share(e.unknown)} in funds with no details. Share classes such as GOOG and GOOGL are listed separately.
           </Text>
-          <TextInput
-            label="Find a company"
-            placeholder="AAPL or Apple"
-            w={260}
-            mb="sm"
-            value={search}
-            onChange={(ev) => setSearch(ev.currentTarget.value)}
-          />
-          <Table striped className="figures">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Company</Table.Th>
-                <Table.Th ta="right">Your money</Table.Th>
-                <Table.Th ta="right">Share</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {matches.slice(0, SHOWN).map((c) => (
-                <Table.Tr key={c.symbol}>
-                  <Table.Th scope="row">
+          <DataTable
+            rows={e.companies}
+            rowKey={(c) => c.symbol}
+            search={(c) => `${c.symbol} ${c.name} ${c.funds.map((f) => f.symbol).join(' ')}`}
+            searchLabel="Find a company or fund"
+            filters={[
+              {
+                label: 'Held',
+                options: [
+                  { label: 'Directly', test: (c) => c.direct > 0 },
+                  { label: 'Through funds', test: (c) => c.funds.length > 0 },
+                  { label: 'Both ways', test: (c) => c.direct > 0 && c.funds.length > 0 },
+                  { label: 'In 2 or more funds', test: (c) => c.funds.length > 1 },
+                ],
+              },
+            ]}
+            limit={SHOWN}
+            columns={[
+              {
+                label: 'Company',
+                value: (c) => c.symbol,
+                cell: (c) => (
+                  <>
                     {c.symbol}
                     <Text size="xs" c="dimmed">
                       {[
@@ -179,18 +183,13 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
                         .filter(Boolean)
                         .join(', ')}
                     </Text>
-                  </Table.Th>
-                  <Table.Td ta="right">{money(c.total)}</Table.Td>
-                  <Table.Td ta="right">{share(c.total)}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-          <Text size="sm" c="dimmed" mt="sm">
-            {matches.length === 0
-              ? 'No company matches.'
-              : `Showing ${Math.min(matches.length, SHOWN)} of ${matches.length}.`}
-          </Text>
+                  </>
+                ),
+              },
+              { label: 'Your money', right: true, value: (c) => c.total, cell: (c) => money(c.total) },
+              { label: 'Share', right: true, value: (c) => c.total, cell: (c) => share(c.total) },
+            ]}
+          />
         </Paper>
       )}
 
@@ -203,26 +202,18 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
             Pairs sharing 40% or more. Holding both adds less variety than it seems. Check taxes before selling either,
             and compare them on the Compare tab.
           </Text>
-          <Table striped className="figures">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Funds</Table.Th>
-                <Table.Th ta="right">Overlap</Table.Th>
-                <Table.Th ta="right">Your money in both</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {pairs.map((x) => (
-                <Table.Tr key={`${x.a.symbol} ${x.b.symbol}`}>
-                  <Table.Th scope="row">
-                    {x.a.symbol} and {x.b.symbol}
-                  </Table.Th>
-                  <Table.Td ta="right">{percent(x.weight, 0)}</Table.Td>
-                  <Table.Td ta="right">{money(x.a.value + x.b.value)}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+          <DataTable
+            rows={pairs}
+            rowKey={(p) => `${p.a.symbol} ${p.b.symbol}`}
+            search={(p) => `${p.a.symbol} ${p.b.symbol}`}
+            searchLabel="Find a fund"
+            limit={15}
+            columns={[
+              { label: 'Funds', value: (p) => p.a.symbol, cell: (p) => `${p.a.symbol} and ${p.b.symbol}` },
+              { label: 'Overlap', right: true, value: (p) => p.weight, cell: (p) => percent(p.weight, 0) },
+              { label: 'Your money in both', right: true, value: (p) => p.a.value + p.b.value, cell: (p) => money(p.a.value + p.b.value) },
+            ]}
+          />
         </Paper>
       )}
 
@@ -236,26 +227,18 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
             are account or advisory fees.
             {fee.unknown.length > 0 && ` No expense ratio yet for: ${fee.unknown.join(', ')}.`}
           </Text>
-          <Table striped className="figures">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Fund</Table.Th>
-                <Table.Th ta="right">Value</Table.Th>
-                <Table.Th ta="right">Ratio</Table.Th>
-                <Table.Th ta="right">Per year</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {fee.rows.map((r) => (
-                <Table.Tr key={r.symbol}>
-                  <Table.Th scope="row">{r.symbol}</Table.Th>
-                  <Table.Td ta="right">{money(r.value)}</Table.Td>
-                  <Table.Td ta="right">{percent(r.ratio, 2)}</Table.Td>
-                  <Table.Td ta="right">{money(r.cost)}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+          <DataTable
+            rows={fee.rows}
+            rowKey={(r) => r.symbol}
+            search={(r) => r.symbol}
+            searchLabel="Find a fund"
+            columns={[
+              { label: 'Fund', value: (r) => r.symbol, cell: (r) => r.symbol },
+              { label: 'Value', right: true, value: (r) => r.value, cell: (r) => money(r.value) },
+              { label: 'Ratio', right: true, value: (r) => r.ratio, cell: (r) => percent(r.ratio, 2) },
+              { label: 'Per year', right: true, value: (r) => r.cost, cell: (r) => money(r.cost) },
+            ]}
+          />
         </Paper>
       )}
     </Stack>

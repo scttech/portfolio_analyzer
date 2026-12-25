@@ -1,6 +1,7 @@
-import { Accordion, Alert, Button, Checkbox, Group, List, NativeSelect, NumberInput, Paper, Progress, Radio, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import { Accordion, Alert, Box, Button, Checkbox, Group, List, NativeSelect, NumberInput, Paper, Progress, Radio, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { lazy, Suspense } from 'react';
 import { money } from '../format';
+import DataTable from './DataTable';
 import { ACCOUNTS, blendedYield, capitalFor, currentMix, deposit, GOALS, HORIZONS, RISKS, suggest, type Mix, type Profile } from '../lib/allocation';
 import { ASSUMED_YIELD, CATEGORIES, CATEGORY_KEYS, categoryOf, examplesFor, type Category } from '../lib/categories';
 import { isStock, swapStocks } from '../lib/funds';
@@ -56,6 +57,7 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
   >;
   const yields = Object.fromEntries(CATEGORY_KEYS.map((k) => [k, info[k].yieldPct ?? ASSUMED_YIELD[k]])) as Mix;
 
+  const nowShare = (k: Category) => (current.total ? (current.values[k] / current.total) * 100 : 0);
   const newMoney = profile.lumpSum || profile.monthly || 0;
   const split = result && deposit(newMoney, current.values, result.mix);
   const planTotal = current.total + current.unassigned + (profile.lumpSum ?? 0);
@@ -150,53 +152,64 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
                 }
               />
             </Suspense>
-            <Table.ScrollContainer minWidth={720} mt="md">
-              <Table verticalSpacing="sm" className="figures">
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Category</Table.Th>
-                    <Table.Th w={220}>Suggested / yours now</Table.Th>
-                    <Table.Th ta="right">{newMoney ? `Next ${money(newMoney)}` : 'Next deposit'}</Table.Th>
-                    {swap && <Table.Th ta="right">From stocks</Table.Th>}
-                    <Table.Th>Example fund</Table.Th>
-                    <Table.Th ta="right">Yield</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {CATEGORY_KEYS.map((k) => {
-                    const now = current.total ? (current.values[k] / current.total) * 100 : 0;
-                    return (
-                      <Table.Tr key={k}>
-                        <Table.Th scope="row">{CATEGORIES[k]}</Table.Th>
-                        <Table.Td>
-                          <Progress value={result.mix[k]} aria-label={`Suggested ${CATEGORIES[k]}`} />
-                          <Progress value={now} color="gray" mt={4} aria-label={`Current ${CATEGORIES[k]}`} />
-                          <Text size="xs">
-                            {result.mix[k]}% suggested, {now.toFixed(0)}% now
-                          </Text>
-                        </Table.Td>
-                        <Table.Td ta="right">{newMoney ? money(split[k]) : '—'}</Table.Td>
-                        {moved && <Table.Td ta="right">{money(moved.amounts[k])}</Table.Td>}
-                        <Table.Td>
-                          <NativeSelect
-                            aria-label={`Example fund for ${CATEGORIES[k]}`}
-                            value={pick(k)}
-                            data={examplesFor(k, provider)}
-                            onChange={(e) => set({ picks: { ...profile.picks, [k]: e.currentTarget.value } })}
-                          />
-                        </Table.Td>
-                        <Table.Td ta="right">
-                          {yields[k].toFixed(1)}%
-                          <Text size="xs" c="dimmed">
-                            {info[k].yieldPct === undefined ? 'assumed' : 'your data'}
-                          </Text>
-                        </Table.Td>
-                      </Table.Tr>
-                    );
-                  })}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+            <Box mt="md">
+              <DataTable
+                rows={CATEGORY_KEYS}
+                rowKey={(k) => k}
+                minWidth={720}
+                columns={[
+                  { label: 'Category', value: (k) => CATEGORIES[k], cell: (k) => CATEGORIES[k] },
+                  {
+                    label: 'Suggested / yours now',
+                    width: 220,
+                    value: (k) => result.mix[k],
+                    cell: (k) => (
+                      <>
+                        <Progress value={result.mix[k]} aria-label={`Suggested ${CATEGORIES[k]}`} />
+                        <Progress value={nowShare(k)} color="gray" mt={4} aria-label={`Current ${CATEGORIES[k]}`} />
+                        <Text size="xs">
+                          {result.mix[k]}% suggested, {nowShare(k).toFixed(0)}% now
+                        </Text>
+                      </>
+                    ),
+                  },
+                  {
+                    label: newMoney ? `Next ${money(newMoney)}` : 'Next deposit',
+                    right: true,
+                    value: (k) => split[k],
+                    cell: (k) => (newMoney ? money(split[k]) : '—'),
+                  },
+                  ...(moved
+                    ? [{ label: 'From stocks', right: true, value: (k: Category) => moved.amounts[k], cell: (k: Category) => money(moved.amounts[k]) }]
+                    : []),
+                  {
+                    label: 'Example fund',
+                    value: (k) => pick(k),
+                    cell: (k) => (
+                      <NativeSelect
+                        aria-label={`Example fund for ${CATEGORIES[k]}`}
+                        value={pick(k)}
+                        data={examplesFor(k, provider)}
+                        onChange={(e) => set({ picks: { ...profile.picks, [k]: e.currentTarget.value } })}
+                      />
+                    ),
+                  },
+                  {
+                    label: 'Yield',
+                    right: true,
+                    value: (k) => yields[k],
+                    cell: (k) => (
+                      <>
+                        {yields[k].toFixed(1)}%
+                        <Text size="xs" c="dimmed">
+                          {info[k].yieldPct === undefined ? 'assumed' : 'your data'}
+                        </Text>
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            </Box>
             <Text size="sm" c="dimmed" mt="xs">
               Example funds are common starting points, not recommendations. Check their costs and holdings yourself.
               {provider === 'fidelity' &&

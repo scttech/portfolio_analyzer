@@ -3,6 +3,8 @@ import { Alert, Autocomplete, Button, Group, Paper, SimpleGrid, Stack, Table, Te
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { money } from '../format';
+import DataTable from './DataTable';
+import LimitNote from './LimitNote';
 import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
 import { afterMassive, updateFromMassive } from '../lib/massive';
@@ -18,6 +20,14 @@ interface Props {
   holdings: Holding[];
   onData: (cache: MarketCache) => void;
 }
+
+const PARTS = {
+  GLOBAL_QUOTE: 'prices',
+  DIVIDENDS: 'dividends',
+  SPLITS: 'split history',
+  ETF_PROFILE: 'fees, holdings, overlap and sectors',
+  TIME_SERIES_MONTHLY_ADJUSTED: 'total returns and the growth chart',
+} as const;
 
 const percent = (n: number | undefined, digits = 1) => (n === undefined ? '—' : `${(n * 100).toFixed(digits)}%`);
 const compact = (n: number) => `$${Intl.NumberFormat('en-US', { notation: 'compact' }).format(n)}`;
@@ -119,6 +129,10 @@ export default function FundCompare({ holdings, onData }: Props) {
   const facts = entries.map((e) => summary(e));
   const profiles = entries.map((e) => e?.profile ?? undefined);
   const series = growth(entries[0]?.history ?? [], entries[1]?.history ?? []);
+  // What is still blank for either fund, in words.
+  const missing = ready
+    ? [...new Set(symbols.flatMap((s) => fundSteps(cache[s]).map((step) => PARTS[step])))].join(', ')
+    : '';
   const known = ready && entries.some((e) => e && (e.price || e.profile || e.history));
   const heads = ['Measure', a, b];
   const pair = (label: string, show: (i: number) => string): [string, string, string] => [label, show(0), show(1)];
@@ -203,6 +217,8 @@ export default function FundCompare({ holdings, onData }: Props) {
         </Text>
       </Paper>
 
+      {missing && !busy && <LimitNote hasKey={Boolean(key)} missing={missing} />}
+
       {known && (
         <Paper>
           <Title order={3} size="h4" mb="sm">
@@ -263,9 +279,18 @@ export default function FundCompare({ holdings, onData }: Props) {
             shared). The higher this is, the less holding both adds.
           </Text>
           {common.shared.length > 0 && (
-            <Figures
-              heads={['Largest shared holdings', a, b]}
-              rows={common.shared.slice(0, 10).map((s) => [s.symbol, percent(s.a), percent(s.b)])}
+            <DataTable
+              key={`${a} ${b}`}
+              rows={common.shared}
+              rowKey={(s) => s.symbol}
+              search={(s) => s.symbol}
+              searchLabel="Find a shared holding"
+              limit={10}
+              columns={[
+                { label: 'Shared holding', value: (s) => s.symbol, cell: (s) => s.symbol },
+                { label: a, right: true, value: (s) => s.a, cell: (s) => percent(s.a) },
+                { label: b, right: true, value: (s) => s.b, cell: (s) => percent(s.b) },
+              ]}
             />
           )}
         </Paper>
@@ -278,17 +303,19 @@ export default function FundCompare({ holdings, onData }: Props) {
               <Title order={3} size="h4" mb="xs">
                 {symbols[i]} top holdings
               </Title>
-              <Table className="figures">
-                <Table.Tbody>
-                  {p?.holdings.slice(0, 10).map(([symbol, weight, name]) => (
-                    <Table.Tr key={`${symbol} ${name}`}>
-                      <Table.Th scope="row">{symbol}</Table.Th>
-                      <Table.Td>{title(name)}</Table.Td>
-                      <Table.Td ta="right">{percent(weight)}</Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
+              <DataTable
+                key={symbols[i]}
+                rows={p?.holdings ?? []}
+                rowKey={([symbol, , name]) => `${symbol} ${name}`}
+                search={([symbol, , name]) => `${symbol} ${name}`}
+                searchLabel="Find a holding"
+                limit={10}
+                columns={[
+                  { label: 'Symbol', value: (h) => h[0], cell: (h) => h[0] },
+                  { label: 'Name', value: (h) => h[2], cell: (h) => title(h[2]) },
+                  { label: 'Weight', right: true, value: (h) => h[1], cell: (h) => percent(h[1]) },
+                ]}
+              />
               {!p?.holdings.length && <Text size="sm">No data.</Text>}
             </Paper>
           ))}
@@ -300,9 +327,20 @@ export default function FundCompare({ holdings, onData }: Props) {
           <Title order={3} size="h4" mb="sm">
             Sectors
           </Title>
-          <Figures
-            heads={['Sector', a, b]}
-            rows={sectorNames.map((name) => [title(name), sector(0, name), sector(1, name)])}
+          <DataTable
+            key={`${a} ${b}`}
+            rows={sectorNames}
+            rowKey={(name) => name}
+            columns={[
+              { label: 'Sector', value: (name) => name, cell: (name) => title(name) },
+              ...[0, 1].map((i) => ({
+                label: symbols[i],
+                right: true,
+                value: (name: string) =>
+                  profiles[i]?.sectors.length ? (profiles[i]!.sectors.find((s) => s[0] === name)?.[1] ?? 0) : undefined,
+                cell: (name: string) => sector(i, name),
+              })),
+            ]}
           />
         </Paper>
       )}

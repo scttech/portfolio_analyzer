@@ -1,6 +1,7 @@
-import { Alert, Button, Checkbox, Group, NativeSelect, NumberInput, Paper, Radio, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Button, Checkbox, Group, NativeSelect, NumberInput, Paper, Radio, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
 import { money, number } from '../format';
+import DataTable from './DataTable';
 import { LimitError } from '../lib/alphaVantage';
 import { currentMix, suggest, type Profile } from '../lib/allocation';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
@@ -59,6 +60,8 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
   const income = summarize(holdings).income;
   const after = current.total + spent;
   const share = (value: number, total: number) => `${total ? Math.round((value / total) * 100) : 0}%`;
+  const afterValue = (k: Category) =>
+    current.values[k] + list.filter((p) => p.category === k).reduce((s, p) => s + p.amount, 0);
   const falling = list.filter((p) => {
     const record = dividendRecord(cache[p.symbol]);
     return record && verdict(record) === 'falling';
@@ -139,46 +142,56 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
           <Title order={3} size="h4" mb="sm">
             What to buy
           </Title>
-          <Table striped className="figures">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Fund</Table.Th>
-                <Table.Th ta="right">Amount</Table.Th>
-                <Table.Th ta="right">Shares</Table.Th>
-                <Table.Th ta="right">Income a year</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {list.map((p) => (
-                <Table.Tr key={p.category}>
-                  <Table.Th scope="row">
+          <DataTable
+            rows={list}
+            rowKey={(p) => p.category}
+            columns={[
+              {
+                label: 'Fund',
+                value: (p) => p.symbol,
+                cell: (p) => (
+                  <>
                     {p.symbol}
                     <Text size="xs" c="dimmed">
                       {CATEGORIES[p.category]}
                       {options[p.category].owned.includes(p.symbol) ? ', you own it' : ''}
                     </Text>
-                  </Table.Th>
-                  <Table.Td ta="right">{money(p.amount)}</Table.Td>
-                  <Table.Td ta="right">
+                  </>
+                ),
+              },
+              { label: 'Amount', right: true, value: (p) => p.amount, cell: (p) => money(p.amount) },
+              {
+                label: 'Shares',
+                right: true,
+                value: (p) => p.shares,
+                cell: (p) => (
+                  <>
                     {p.shares === undefined ? '—' : number(Number(p.shares.toFixed(3)))}
                     {p.price !== undefined && (
                       <Text size="xs" c="dimmed">
                         at {money(p.price)}
                       </Text>
                     )}
-                  </Table.Td>
-                  <Table.Td ta="right">
+                  </>
+                ),
+              },
+              {
+                label: 'Income a year',
+                right: true,
+                value: (p) => p.yearlyIncome,
+                cell: (p) => (
+                  <>
                     {money(p.yearlyIncome)}
                     {p.assumed && (
                       <Text size="xs" c="dimmed">
                         assumed
                       </Text>
                     )}
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+                  </>
+                ),
+              },
+            ]}
+          />
 
           <Text mt="md">
             Yearly dividend income goes from <b>{money(income)}</b> to <b>{money(income + added)}</b>, or{' '}
@@ -224,28 +237,21 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
         <Title order={3} size="h4" mb="sm">
           Your mix, before and after
         </Title>
-        <Table className="figures">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Category</Table.Th>
-              <Table.Th ta="right">Now</Table.Th>
-              <Table.Th ta="right">After</Table.Th>
-              <Table.Th ta="right">Suggested</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {CATEGORY_KEYS.map((k) => (
-              <Table.Tr key={k}>
-                <Table.Th scope="row">{CATEGORIES[k]}</Table.Th>
-                <Table.Td ta="right">{share(current.values[k], current.total)}</Table.Td>
-                <Table.Td ta="right">
-                  {share(current.values[k] + list.filter((p) => p.category === k).reduce((s, p) => s + p.amount, 0), after)}
-                </Table.Td>
-                <Table.Td ta="right">{result.mix[k]}%</Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+        <DataTable
+          rows={CATEGORY_KEYS}
+          rowKey={(k) => k}
+          columns={[
+            { label: 'Category', value: (k) => CATEGORIES[k], cell: (k) => CATEGORIES[k] },
+            {
+              label: 'Now',
+              right: true,
+              value: (k) => current.values[k],
+              cell: (k) => share(current.values[k], current.total),
+            },
+            { label: 'After', right: true, value: afterValue, cell: (k) => share(afterValue(k), after) },
+            { label: 'Suggested', right: true, value: (k) => result.mix[k], cell: (k) => `${result.mix[k]}%` },
+          ]}
+        />
         {(current.unassigned > 0 || current.unpriced > 0) && (
           <Text size="sm" c="dimmed" mt="xs">
             {current.unassigned > 0 &&

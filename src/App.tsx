@@ -31,6 +31,7 @@ const FundCompare = lazy(() => import('./components/FundCompare'));
 const DividendHistory = lazy(() => import('./components/DividendHistory'));
 const Exposure = lazy(() => import('./components/Exposure'));
 const AddMoney = lazy(() => import('./components/AddMoney'));
+const Risk = lazy(() => import('./components/Risk'));
 
 const initial = loadData();
 
@@ -241,6 +242,7 @@ export default function App() {
             <Tabs.Tab value="calendar">Income calendar</Tabs.Tab>
             <Tabs.Tab value="dividends">Dividends</Tabs.Tab>
             <Tabs.Tab value="exposure">What you own</Tabs.Tab>
+            <Tabs.Tab value="risk">Risk</Tabs.Tab>
             <Tabs.Tab value="compare">Compare</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value="overview">
@@ -309,6 +311,11 @@ export default function App() {
           <Tabs.Panel value="exposure">
             <Suspense fallback={<Text>Loading…</Text>}>
               {tab === 'exposure' && active && <Exposure key={active.id} holdings={active.holdings} />}
+            </Suspense>
+          </Tabs.Panel>
+          <Tabs.Panel value="risk">
+            <Suspense fallback={<Text>Loading…</Text>}>
+              {tab === 'risk' && active && <Risk key={active.id} holdings={active.holdings} />}
             </Suspense>
           </Tabs.Panel>
           <Tabs.Panel value="compare">

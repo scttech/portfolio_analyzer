@@ -18,6 +18,32 @@ body {
   --series-3: #199e70;
 }
 
+/* Correlation shading: red moves together, blue moves apart, grey is unrelated. */
+:root {
+  --apart: #257de0;
+  --unrelated: #efefef;
+  --together: #ec4647;
+}
+:root[data-mantine-color-scheme='dark'] {
+  --apart: #338ced;
+  --unrelated: #383838;
+  --together: #eb6263;
+}
+.matrix {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: var(--mantine-font-size-xs);
+  text-align: center;
+}
+.matrix th,
+.matrix td {
+  padding: 4px 6px;
+  min-width: 3.2rem;
+}
+.matrix tbody th {
+  text-align: left;
+}
+
 /* Category colors for the mix charts, in the checked order. */
 :root {
   --category-1: #257de0;

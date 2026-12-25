@@ -34,6 +34,9 @@ export interface MarketEntry {
   profileFetchedAt?: string;
   history?: History;
   historyFetchedAt?: string;
+  /** Weekly closes for about two years, dated by the Sunday that starts the week. */
+  weeks?: History;
+  weeksFetchedAt?: string;
 }
 export type MarketCache = Record<string, MarketEntry>;
 
@@ -108,6 +111,12 @@ export function readBackupCache(backup: string): MarketCache {
       );
       entry.historyFetchedAt = text(e.historyFetchedAt);
     }
+    if (Array.isArray(e.weeks)) {
+      entry.weeks = (e.weeks as unknown[]).filter(
+        (r): r is History[number] => Array.isArray(r) && typeof r[0] === 'string' && !Number.isNaN(Date.parse(r[0])) && typeof r[1] === 'number' && r[1] > 0,
+      );
+      entry.weeksFetchedAt = text(e.weeksFetchedAt);
+    }
     cache[symbol] = entry;
   }
   return cache;
@@ -137,6 +146,10 @@ export function mergeCaches(a: MarketCache, b: MarketCache): MarketCache {
     if ((next.historyFetchedAt ?? '') > (merged.historyFetchedAt ?? '')) {
       const { history, historyFetchedAt } = next;
       Object.assign(merged, { history, historyFetchedAt });
+    }
+    if ((next.weeksFetchedAt ?? '') > (merged.weeksFetchedAt ?? '')) {
+      const { weeks, weeksFetchedAt } = next;
+      Object.assign(merged, { weeks, weeksFetchedAt });
     }
     if (next.massiveMissing !== undefined) merged.massiveMissing = next.massiveMissing;
     out[symbol] = merged;

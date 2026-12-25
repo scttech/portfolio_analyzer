@@ -1,6 +1,6 @@
 // Massive (formerly Polygon.io). Its free plan allows 5 requests a minute, but one
 // request covers every symbol's close, and dividends can be asked for in batches.
-import { ApiError, historyStart, type Payment } from './alphaVantage';
+import { ApiError, historyStart, type History, type Payment } from './alphaVantage';
 import { loadMassiveKey } from './apiKey';
 import { loadCache, mergeCaches, saveCache, type MarketCache, type MarketEntry } from './market';
 
@@ -20,7 +20,7 @@ export type Get = (url: string) => Promise<Response>;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 let sent: number[] = [];
 
-function client(apiKey: string): Get {
+export function massiveClient(apiKey: string): Get {
   return async (url) => {
     for (let attempt = 0; ; attempt++) {
       sent = sent.filter((t) => Date.now() - t < 60_000);
@@ -63,6 +63,19 @@ export async function latestCloses(get: Get, now = new Date()) {
     if (rows?.length) return { day, closes: new Map(rows.map((r) => [r.T, r.c])) };
   }
   throw new ApiError('Massive has no recent closing prices for this key.');
+}
+
+/** Split-adjusted weekly closes for the two years the free plan covers. */
+export async function weeklyCloses(get: Get, symbol: string, now = new Date()): Promise<History> {
+  const day = (back: number) => new Date(now.getTime() - back * 86_400_000).toISOString().slice(0, 10);
+  const json = check(await get(`/v2/aggs/ticker/${massiveSymbol(symbol)}/range/1/week/${day(729)}/${day(0)}?adjusted=true&limit=5000`));
+  const bars = (json.results as { t: number; c: number }[] | undefined) ?? [];
+  return bars.map(({ t, c }) => {
+    // Bars start around midnight at the exchange; date each by its Sunday.
+    const start = new Date(t);
+    start.setUTCDate(start.getUTCDate() - start.getUTCDay());
+    return [start.toISOString().slice(0, 10), c];
+  });
 }
 
 interface Row {
@@ -151,7 +164,7 @@ export async function updateFromMassive(symbols: string[], onUpdate: (cache: Mar
       saveCache(merged);
       onUpdate(merged);
     },
-    client(key),
+    massiveClient(key),
   );
 }
 

@@ -58,6 +58,13 @@ sells, and can favor income. It uses saved prices; a fund without one costs 2 re
 The first tab lists dividend cuts, drift from your target mix, concentration, duplicate funds, fees and missing
 figures, from saved data only. Checks without enough data say so.
 
+## Risk and correlation
+
+The Risk tab uses two years of weekly prices from Massive, plus dividends, to show how much today's mix would have
+swung, its worst fall from a high, how that compares with VTI and which holdings move together. The first run takes
+one request per symbol at 5 a minute (about 12 minutes for 60 symbols); the history is then reused for 30 days.
+Mutual funds are not covered. Two years may not include a serious crash.
+
 ## Backups
 
 Data lives only in the browser. The app asks you to download a backup when you have none, or after you change

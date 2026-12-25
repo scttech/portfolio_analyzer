@@ -1,12 +1,15 @@
 import { Accordion, Alert, Box, Button, Checkbox, Group, List, NativeSelect, NumberInput, Paper, Progress, Radio, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { money } from '../format';
 import DataTable from './DataTable';
+import DividendCheck from './DividendCheck';
+import PlanDividends from './PlanDividends';
 import { ACCOUNTS, blendedYield, capitalFor, currentMix, deposit, GOALS, HORIZONS, ownMix, RISKS, roundTo100, suggest, targetMix, type Mix, type Profile } from '../lib/allocation';
 import { ASSUMED_YIELD, CATEGORIES, CATEGORY_KEYS, categoryOf, examplesFor, type Category } from '../lib/categories';
 import { isStock, swapStocks } from '../lib/funds';
-import type { MarketCache } from '../lib/market';
+import { mergeCaches, type MarketCache } from '../lib/market';
 import { known } from '../lib/newMoney';
+import { safety, type Level } from '../lib/safety';
 import type { Holding, Portfolio } from '../lib/types';
 
 // Loaded on demand with the chart library.
@@ -37,7 +40,12 @@ const AMOUNTS = [
   ['incomeTarget', 'Monthly dividend income you want'],
 ] as const;
 
-export default function PlanView({ profile, portfolio, allHoldings, cache, onProfile, onCategory, onStock, onCreate }: Props) {
+export default function PlanView({ profile, portfolio, allHoldings, cache: savedCache, onProfile, onCategory, onStock, onCreate }: Props) {
+  // Lookups made here are laid over the saved ones, so they show at once.
+  const [fetched, setFetched] = useState<MarketCache>({});
+  const cache = mergeCaches(savedCache, fetched);
+  const flagged = (level: Level) =>
+    portfolio.holdings.filter((h) => isStock(h) && safety(cache[h.symbol], h.price)?.level === level).map((h) => h.symbol);
   const set = (patch: Partial<Profile>) => onProfile({ ...profile, ...patch });
   const result = targetMix(profile);
   const suggestion = suggest(profile);
@@ -249,13 +257,18 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
                   {
                     label: 'Example fund',
                     value: (k) => pick(k),
+                    width: 220,
                     cell: (k) => (
-                      <NativeSelect
-                        aria-label={`Example fund for ${CATEGORIES[k]}`}
-                        value={pick(k)}
-                        data={examplesFor(k, provider)}
-                        onChange={(e) => set({ picks: { ...profile.picks, [k]: e.currentTarget.value } })}
-                      />
+                      <>
+                        <NativeSelect
+                          aria-label={`Example fund for ${CATEGORIES[k]}`}
+                          value={pick(k)}
+                          data={examplesFor(k, provider)}
+                          onChange={(e) => set({ picks: { ...profile.picks, [k]: e.currentTarget.value } })}
+                          mb={k === 'cash' ? 0 : 6}
+                        />
+                        {k !== 'cash' && <DividendCheck entry={cache[pick(k)]} price={info[k].price} stock={false} />}
+                      </>
                     ),
                   },
                   {
@@ -280,7 +293,14 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
                 ' FELC, FENI and FBND are actively managed and can cost more than index funds. Fidelity has no total US market ETF.'}
               {current.unassigned > 0 && ` ${money(current.unassigned)} in holdings without a category is left out of "now".`}
               {current.unpriced > 0 && ` Holdings without a price are left out: ${current.unpriced}.`}
+              {' '}The dividend check under each fund looks at past payments and prices; no signal does not mean a
+              dividend is safe.
             </Text>
+            <PlanDividends
+              symbols={CATEGORY_KEYS.filter((k) => k !== 'cash').map(pick)}
+              cache={cache}
+              onCache={setFetched}
+            />
             {moved && (
               <Alert color="blue" mt="md" title={`Individual stocks: ${moved.stocks.length}`}>
                 <Text size="sm">
@@ -294,6 +314,13 @@ export default function PlanView({ profile, portfolio, allHoldings, cache, onPro
                   {profile.account !== 'sheltered' &&
                     ' In a taxable account, selling at a gain can mean a tax bill. Check before acting.'}
                 </Text>
+                {(flagged('warning').length > 0 || flagged('watch').length > 0) && (
+                  <Text size="sm" mt="xs">
+                    {flagged('warning').length > 0 && `Dividend warning signs: ${flagged('warning').join(', ')}. `}
+                    {flagged('watch').length > 0 && `Worth a look: ${flagged('watch').join(', ')}. `}
+                    The Dividends tab gives the reasons.
+                  </Text>
+                )}
               </Alert>
             )}
             <Group mt="md">

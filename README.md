@@ -53,6 +53,9 @@ largely duplicate each other, and totals yearly fund fees. It costs one request 
 The Plan tab suggests a mix of six categories from your answers, or you can enter your own percentages (they must
 add to 100). Whichever is chosen drives the plan, the Add money tab and the drift check on the Overview.
 
+The plan shows dividend safety signals under each example fund, and names any of your stocks with signals when it
+would move them into funds.
+
 ## Where to put new money
 
 The Add money tab turns an amount into a list of purchases, using the mix from the Plan tab. It only buys, never

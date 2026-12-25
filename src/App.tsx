@@ -1,11 +1,12 @@
-import { Alert, Button, Container, Group, NativeSelect, Paper, Stack, Tabs, Text, Title } from '@mantine/core';
+import { Alert, Button, Container, Group, NativeSelect, Paper, SegmentedControl, Stack, Tabs, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { IconChartPie, IconCopy, IconDownload, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import Backup from './components/Backup';
 import BackupReminder from './components/BackupReminder';
 import Compare from './components/Compare';
 import CsvImport from './components/CsvImport';
+import DataStatus from './components/DataStatus';
 import Disclaimer from './components/Disclaimer';
 import HoldingsTable from './components/HoldingsTable';
 import MarketData from './components/MarketData';
@@ -17,6 +18,8 @@ import ThemeToggle from './components/ThemeToggle';
 import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './lib/portfolio';
 import type { Category } from './lib/categories';
 import { download } from './lib/download';
+import { autoFetch, fetchAll, fetchState, items, subscribeFetch } from './lib/fetchAll';
+import { GROUPS, groupOf } from './lib/navigation';
 import { backedUp, backupDue, downloadBackup, loadBackupRecord, saveBackupRecord, snoozed, type BackupRecord } from './lib/backupStatus';
 import { csvFilename, portfolioCsv } from './lib/exportCsv';
 import { applyPurchases, type Purchase } from './lib/newMoney';
@@ -42,6 +45,25 @@ export default function App() {
   const [tab, setTab] = useState<string | null>(data.portfolios[0]?.holdings.length ? 'overview' : 'portfolio');
   const [warning, setWarning] = useState(initial.warning);
   const [backup, setBackup] = useState(loadBackupRecord);
+  // Where each group was last left, so switching back returns there.
+  const [lastIn, setLastIn] = useState<Record<string, string>>({});
+  const fetched = useSyncExternalStore(subscribeFetch, fetchState).version;
+  const group = groupOf(tab);
+
+  function openGroup(name: string) {
+    setLastIn((l) => ({ ...l, [group.name]: tab! }));
+    setTab(lastIn[name] ?? GROUPS.find((g) => g.name === name)!.tabs[0][0]);
+  }
+
+  // Put lookups made by "Fetch everything" onto the holdings as they arrive.
+  useEffect(() => {
+    if (fetched) setData((d) => ({ ...d, portfolios: applyToPortfolios(d.portfolios, loadCache()) }));
+  }, [fetched]);
+
+  // Only when you asked for it on the Data view.
+  useEffect(() => {
+    if (autoFetch()) fetchAll(items(initial.data.portfolios));
+  }, []);
 
   function remember(record: BackupRecord) {
     saveBackupRecord(record);
@@ -232,19 +254,25 @@ export default function App() {
           </Group>
         </Paper>
 
-        <Tabs value={tab} onChange={setTab}>
-          <Tabs.List mb="lg">
-            <Tabs.Tab value="overview">Overview</Tabs.Tab>
-            <Tabs.Tab value="portfolio">Portfolio</Tabs.Tab>
-            <Tabs.Tab value="plan">Plan</Tabs.Tab>
-            <Tabs.Tab value="add">Add money</Tabs.Tab>
-            <Tabs.Tab value="projections">Projections</Tabs.Tab>
-            <Tabs.Tab value="calendar">Income calendar</Tabs.Tab>
-            <Tabs.Tab value="dividends">Dividends</Tabs.Tab>
-            <Tabs.Tab value="exposure">What you own</Tabs.Tab>
-            <Tabs.Tab value="risk">Risk</Tabs.Tab>
-            <Tabs.Tab value="compare">Compare</Tabs.Tab>
-          </Tabs.List>
+        <SegmentedControl
+          fullWidth
+          aria-label="Section"
+          value={group.name}
+          onChange={openGroup}
+          data={GROUPS.map((g) => g.name)}
+        />
+
+        <Tabs value={tab} onChange={setTab} variant="pills">
+          {group.tabs.length > 1 && (
+            <Tabs.List mb="lg">
+              {group.tabs.map(([value, label]) => (
+                <Tabs.Tab key={value} value={value}>
+                  {label}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          )}
+          <Tabs.Panel value="data">{tab === 'data' && <DataStatus portfolios={data.portfolios} />}</Tabs.Panel>
           <Tabs.Panel value="overview">
             {/* Mounted only when open, so it reads the latest saved lookups. */}
             {tab === 'overview' && active && (

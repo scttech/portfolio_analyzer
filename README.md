@@ -69,6 +69,17 @@ sells, and can favor income. It uses saved prices; a fund without one costs 2 re
 Each purchase shows its dividend safety signals, and a payout ratio if it is a stock. It buys funds unless you pick
 one of your own stocks, which are listed once they have a category.
 
+## Finding your way
+
+Views are grouped: **Overview**; **Holdings** (Portfolio, What you own, Data); **Planning** (Plan, Add money,
+Projections); and **Analysis** (Income calendar, Dividends, Risk, Compare).
+
+## Fetch everything
+
+Holdings > Data shows what is missing for the symbols in all your portfolios and fetches it in one go: Massive for
+prices, dividends and price history, and Alpha Vantage for what is left, up to the day's limit. Run it again another
+day to continue, or tick the box to have it carry on each time you open the app.
+
 ## Overview
 
 The first tab lists dividend safety signals (from the Dividends tab, recent cuts included), drift from your target mix, overall risk, concentration, duplicate funds, fees and

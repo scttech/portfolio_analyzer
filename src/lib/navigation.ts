@@ -1,0 +1,33 @@
+type Group = { name: string; tabs: [value: string, label: string][] };
+
+/** The views, gathered under four headings. */
+export const GROUPS: Group[] = [
+  { name: 'Overview', tabs: [['overview', 'Overview']] },
+  {
+    name: 'Holdings',
+    tabs: [
+      ['portfolio', 'Portfolio'],
+      ['exposure', 'What you own'],
+      ['data', 'Data'],
+    ],
+  },
+  {
+    name: 'Planning',
+    tabs: [
+      ['plan', 'Plan'],
+      ['add', 'Add money'],
+      ['projections', 'Projections'],
+    ],
+  },
+  {
+    name: 'Analysis',
+    tabs: [
+      ['calendar', 'Income calendar'],
+      ['dividends', 'Dividends'],
+      ['risk', 'Risk'],
+      ['compare', 'Compare'],
+    ],
+  },
+];
+
+export const groupOf = (tab: string | null) => GROUPS.find((g) => g.tabs.some(([value]) => value === tab)) ?? GROUPS[0];

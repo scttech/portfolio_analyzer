@@ -123,7 +123,7 @@ export default function MarketData({ holdings, onData }: Props) {
       <Text size="sm" c="dimmed">
         The key is saved in this browser only and is left out of backups. Values you type yourself are not
         overwritten; clear a field to let the lookup fill it. Annual dividend is the total for the past 12 months,
-        including special payments, and can be wrong after a stock split. Dividends are fetched first and reused for 30
+        including special payments, and can be wrong after a stock split until the Dividends tab has checked it. Dividends are fetched first and reused for 30
         days; prices are refreshed after 7. Importing a newer broker file also updates prices, at no cost.
       </Text>
     </Paper>

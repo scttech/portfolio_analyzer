@@ -6,6 +6,7 @@ import { money } from '../format';
 import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey } from '../lib/apiKey';
 import { cleanSymbol, isMoneyMarket } from '../lib/cash';
+import { describeCuts, dividendRecord } from '../lib/dividendGrowth';
 import { KNOWN_SYMBOLS } from '../lib/categories';
 import { annualized, fundSteps, growth, lookupFunds, overlap, summary, worstDrop } from '../lib/fundCompare';
 import { loadCache, mergeCaches, saveCache, type MarketCache } from '../lib/market';
@@ -118,6 +119,8 @@ export default function FundCompare({ holdings, onData }: Props) {
     pair('Dividends per share, past year', (i) => (facts[i].dividend === undefined ? '—' : money(facts[i].dividend!))),
     pair('Dividend yield', (i) => percent(facts[i].yield, 2)),
     pair('Yearly income per $10,000', (i) => (facts[i].yield === undefined ? '—' : money(facts[i].yield! * 10_000))),
+    pair('Dividend growth, 5 years (per year)', (i) => percent(dividendRecord(entries[i])?.growth[5])),
+    pair('Dividend cuts', (i) => describeCuts(dividendRecord(entries[i]))),
     pair('Expense ratio', (i) => percent(profiles[i]?.expenseRatio, 2)),
     pair('Yearly fee per $10,000', (i) =>
       profiles[i]?.expenseRatio === undefined ? '—' : money(profiles[i]!.expenseRatio! * 10_000),

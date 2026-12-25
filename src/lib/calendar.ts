@@ -1,5 +1,5 @@
 import { trailingAnnual, yearsBefore } from './alphaVantage';
-import type { MarketCache } from './market';
+import { paymentsOf, type MarketCache } from './market';
 import type { Holding } from './types';
 
 export interface Month {
@@ -35,7 +35,7 @@ export function incomeCalendar(holdings: Holding[], cache: MarketCache, now = ne
       months.forEach((_, i) => add(i, h.symbol, annual / 12));
       continue;
     }
-    const payments = cache[h.symbol]?.payments?.filter((p) => p.exDate > from && p.exDate <= to) ?? [];
+    const payments = paymentsOf(cache[h.symbol], now)?.filter((p) => p.exDate > from && p.exDate <= to) ?? [];
     const paid = trailingAnnual(payments, now);
     if (!paid) {
       unscheduled.push({ symbol: h.symbol, annual });

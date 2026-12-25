@@ -27,6 +27,11 @@ Never commit API keys, brokerage exports or backup files.
 The Compare tab shows two funds side by side: yield, fees, total return, sectors, top holdings and overlap.
 A fund not looked up before costs up to 4 of the day's requests; fund details and history are reused for 30 days.
 
+## Dividend growth and cuts
+
+The Dividends tab shows yearly dividends per share for up to ten years, adjusted for splits, and flags cuts.
+It costs one request per holding, plus one where payments jump enough that a split needs ruling out.
+
 ## Deploy
 
 Every push to `main` runs the tests, builds and publishes to

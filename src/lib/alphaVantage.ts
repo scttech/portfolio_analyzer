@@ -4,6 +4,12 @@ export interface Payment {
   amount: number;
 }
 
+export interface Split {
+  date: string;
+  /** New shares for each old one: 2 for a 2-for-1 split. */
+  factor: number;
+}
+
 export interface Quote {
   price: number;
   /** Trading day the price is from. */
@@ -98,6 +104,27 @@ export function readHistory(json: Json): History {
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
+export function readSplits(json: Json): Split[] {
+  const data = json['data'];
+  if (!Array.isArray(data)) throw new ApiError('Unexpected split response.');
+  return data.flatMap((d: Record<string, string>) => {
+    const factor = Number(d.split_factor);
+    return factor > 0 && /^\d{4}-\d{2}-\d{2}$/.test(d.effective_date) ? [{ date: d.effective_date, factor }] : [];
+  });
+}
+
+/** Dividends are reported per share as it was then; this restates them per share today. */
+export function splitAdjust(payments: Payment[], splits: Split[] = [], now = new Date()): Payment[] {
+  const today = isoDay(now);
+  return payments.map((p) => {
+    const factor = splits.reduce((f, s) => (s.date > p.exDate && s.date <= today ? f * s.factor : f), 1);
+    return factor === 1 ? p : { ...p, amount: p.amount / factor };
+  });
+}
+
+/** Payments are kept from the start of the year this many years back. */
+export const historyStart = (now = new Date()) => `${now.getUTCFullYear() - 11}-01-01`;
+
 export function yearsBefore(now: Date, years: number) {
   const d = new Date(now);
   d.setUTCFullYear(d.getUTCFullYear() - years);
@@ -112,7 +139,7 @@ export function trailingAnnual(payments: Payment[], now = new Date()) {
   return Number(sum.toFixed(6));
 }
 
-export type ApiFunction = 'GLOBAL_QUOTE' | 'DIVIDENDS' | 'ETF_PROFILE' | 'TIME_SERIES_MONTHLY_ADJUSTED';
+export type ApiFunction = 'GLOBAL_QUOTE' | 'DIVIDENDS' | 'SPLITS' | 'ETF_PROFILE' | 'TIME_SERIES_MONTHLY_ADJUSTED';
 
 export async function request(fn: ApiFunction, symbol: string, apiKey: string): Promise<Json> {
   const params = new URLSearchParams({ function: fn, symbol: apiSymbol(symbol), apikey: apiKey });

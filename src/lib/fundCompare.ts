@@ -1,15 +1,18 @@
-import { readDividends, readHistory, readProfile, readQuote, trailingAnnual, yearsBefore, type FundProfile, type History } from './alphaVantage';
-import { DIVIDEND_TTL_HOURS, isFresh, PRICE_TTL_HOURS, requester, type MarketCache, type MarketEntry } from './market';
+import { historyStart, readDividends, readHistory, readProfile, readQuote, readSplits, trailingAnnual, type FundProfile, type History } from './alphaVantage';
+import { needsSplits } from './dividendGrowth';
+import { DIVIDEND_TTL_HOURS, isFresh, paymentsOf, PRICE_TTL_HOURS, requester, type MarketCache, type MarketEntry } from './market';
 
 export const DETAIL_TTL_HOURS = 24 * 30;
 
-type Step = 'GLOBAL_QUOTE' | 'DIVIDENDS' | 'ETF_PROFILE' | 'TIME_SERIES_MONTHLY_ADJUSTED';
+type Step = 'GLOBAL_QUOTE' | 'DIVIDENDS' | 'SPLITS' | 'ETF_PROFILE' | 'TIME_SERIES_MONTHLY_ADJUSTED';
 
 /** The requests still needed to show one fund. */
 export function fundSteps(entry: MarketEntry | undefined, now = new Date()): Step[] {
   const steps: Step[] = [];
   if (!isFresh(entry?.priceFetchedAt, PRICE_TTL_HOURS, now)) steps.push('GLOBAL_QUOTE');
-  if (!isFresh(entry?.dividendsFetchedAt, DIVIDEND_TTL_HOURS, now)) steps.push('DIVIDENDS');
+  if (!entry?.longHistory || !isFresh(entry.dividendsFetchedAt, DIVIDEND_TTL_HOURS, now)) steps.push('DIVIDENDS');
+  // Known only once the payments are in.
+  if (needsSplits(entry, now)) steps.push('SPLITS');
   if (!isFresh(entry?.profileFetchedAt, DETAIL_TTL_HOURS, now)) steps.push('ETF_PROFILE');
   if (!isFresh(entry?.historyFetchedAt, DETAIL_TTL_HOURS, now)) steps.push('TIME_SERIES_MONTHLY_ADJUSTED');
   return steps;
@@ -28,7 +31,12 @@ export async function lookupFunds(
   let current = cache;
 
   for (const symbol of symbols) {
-    for (const step of fundSteps(current[symbol])) {
+    const done = new Set<Step>();
+    for (;;) {
+      // Asked again each time, since the dividends can show that splits are needed too.
+      const step = fundSteps(current[symbol]).find((s) => !done.has(s));
+      if (!step) break;
+      done.add(step);
       if (spent()) return { unknown };
       const json = await call(step, symbol);
       const now = new Date();
@@ -42,8 +50,10 @@ export async function lookupFunds(
         }
         patch = { price: quote.price, priceAsOf: quote.asOf, priceFetchedAt: at };
       } else if (step === 'DIVIDENDS') {
-        const from = yearsBefore(now, 2);
-        patch = { payments: readDividends(json).filter((p) => p.exDate > from), dividendsFetchedAt: at };
+        const from = historyStart(now);
+        patch = { payments: readDividends(json).filter((p) => p.exDate >= from), dividendsFetchedAt: at, longHistory: true };
+      } else if (step === 'SPLITS') {
+        patch = { splits: readSplits(json), splitsFetchedAt: at };
       } else if (step === 'ETF_PROFILE') {
         patch = { profile: readProfile(json) ?? null, profileFetchedAt: at };
       } else {
@@ -117,7 +127,7 @@ export function overlap(a: FundProfile, b: FundProfile) {
 
 export function summary(entry: MarketEntry | undefined, now = new Date()) {
   const price = entry?.price;
-  const dividend = entry?.payments?.length ? trailingAnnual(entry.payments, now) : undefined;
+  const dividend = entry?.payments?.length ? trailingAnnual(paymentsOf(entry, now)!, now) : undefined;
   return {
     price,
     dividend,

@@ -24,6 +24,7 @@ import type { Holding, Portfolio, PortfolioKind } from './lib/types';
 const Projections = lazy(() => import('./components/Projections'));
 const IncomeCalendar = lazy(() => import('./components/IncomeCalendar'));
 const FundCompare = lazy(() => import('./components/FundCompare'));
+const DividendHistory = lazy(() => import('./components/DividendHistory'));
 
 const initial = loadData();
 
@@ -206,6 +207,7 @@ export default function App() {
             <Tabs.Tab value="plan">Plan</Tabs.Tab>
             <Tabs.Tab value="projections">Projections</Tabs.Tab>
             <Tabs.Tab value="calendar">Income calendar</Tabs.Tab>
+            <Tabs.Tab value="dividends">Dividends</Tabs.Tab>
             <Tabs.Tab value="compare">Compare</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value="plan">
@@ -239,6 +241,17 @@ export default function App() {
           <Tabs.Panel value="calendar">
             <Suspense fallback={<Text>Loading…</Text>}>
               {tab === 'calendar' && active && <IncomeCalendar holdings={active.holdings} cache={loadCache()} />}
+            </Suspense>
+          </Tabs.Panel>
+          <Tabs.Panel value="dividends">
+            <Suspense fallback={<Text>Loading…</Text>}>
+              {tab === 'dividends' && active && (
+                <DividendHistory
+                  key={active.id}
+                  holdings={active.holdings}
+                  onData={(cache) => setData((d) => ({ ...d, portfolios: applyToPortfolios(d.portfolios, cache) }))}
+                />
+              )}
             </Suspense>
           </Tabs.Panel>
           <Tabs.Panel value="compare">

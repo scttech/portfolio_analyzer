@@ -2,13 +2,15 @@ import {
   LimitError,
   readDividends,
   readQuote,
+  historyStart,
   request,
+  splitAdjust,
   trailingAnnual,
-  yearsBefore,
   type ApiFunction,
   type FundProfile,
   type History,
   type Payment,
+  type Split,
 } from './alphaVantage';
 import type { Holding, Portfolio } from './types';
 
@@ -16,9 +18,13 @@ export interface MarketEntry {
   price?: number;
   priceAsOf?: string;
   priceFetchedAt?: string;
-  /** Payments from the last two years. */
+  /** As reported, so not adjusted for splits. */
   payments?: Payment[];
   dividendsFetchedAt?: string;
+  /** Unset for lookups saved when only two years were kept. */
+  longHistory?: boolean;
+  splits?: Split[];
+  splitsFetchedAt?: string;
   /** Null when the service has no fund data for the symbol. */
   profile?: FundProfile | null;
   profileFetchedAt?: string;
@@ -67,6 +73,13 @@ export function readBackupCache(backup: string): MarketCache {
         (p): p is Payment => isObject(p) && typeof p.exDate === 'string' && typeof p.amount === 'number',
       );
       entry.dividendsFetchedAt = text(e.dividendsFetchedAt);
+      if (e.longHistory === true) entry.longHistory = true;
+    }
+    if (Array.isArray(e.splits)) {
+      entry.splits = e.splits.filter(
+        (s): s is Split => isObject(s) && typeof s.date === 'string' && typeof s.factor === 'number' && s.factor > 0,
+      );
+      entry.splitsFetchedAt = text(e.splitsFetchedAt);
     }
     if (e.profile === null || (isObject(e.profile) && Array.isArray(e.profile.sectors) && Array.isArray(e.profile.holdings))) {
       const p = e.profile as FundProfile | null;
@@ -102,8 +115,12 @@ export function mergeCaches(a: MarketCache, b: MarketCache): MarketCache {
       Object.assign(merged, { price, priceAsOf, priceFetchedAt });
     }
     if ((next.dividendsFetchedAt ?? '') > (merged.dividendsFetchedAt ?? '')) {
-      const { payments, dividendsFetchedAt } = next;
-      Object.assign(merged, { payments, dividendsFetchedAt });
+      const { payments, dividendsFetchedAt, longHistory } = next;
+      Object.assign(merged, { payments, dividendsFetchedAt, longHistory });
+    }
+    if ((next.splitsFetchedAt ?? '') > (merged.splitsFetchedAt ?? '')) {
+      const { splits, splitsFetchedAt } = next;
+      Object.assign(merged, { splits, splitsFetchedAt });
     }
     if ((next.profileFetchedAt ?? '') > (merged.profileFetchedAt ?? '')) {
       const { profile, profileFetchedAt } = next;
@@ -168,6 +185,10 @@ export function sizeToTarget(h: Holding): Holding {
   return h.targetAmount !== undefined && h.price ? { ...h, shares: Number((h.targetAmount / h.price).toFixed(3)) } : h;
 }
 
+/** Saved payments restated per share as of today. */
+export const paymentsOf = (entry: MarketEntry | undefined, now = new Date()) =>
+  entry?.payments && splitAdjust(entry.payments, entry.splits, now);
+
 export function applyMarket(h: Holding, entry: MarketEntry | undefined, now = new Date()): Holding {
   if (!entry || h.cash) return h;
   const next = { ...h };
@@ -179,7 +200,7 @@ export function applyMarket(h: Holding, entry: MarketEntry | undefined, now = ne
   // No payments at all usually means no data, so keep a figure we already have.
   const noData = entry.payments?.length === 0 && (h.annualDividend ?? 0) > 0;
   if (!h.dividendManual && entry.payments && !noData) {
-    next.annualDividend = trailingAnnual(entry.payments, now);
+    next.annualDividend = trailingAnnual(paymentsOf(entry, now)!, now);
     next.dividendAsOf = entry.dividendsFetchedAt?.slice(0, 10);
   }
   return sizeToTarget(next);
@@ -257,9 +278,9 @@ export async function refresh(
     }
     if (job.needDividends && !spent()) {
       const now = new Date();
-      const from = yearsBefore(now, 2);
-      const payments = readDividends(await call('DIVIDENDS', job.symbol)).filter((p) => p.exDate > from);
-      store(job.symbol, { payments, dividendsFetchedAt: now.toISOString() });
+      const from = historyStart(now);
+      const payments = readDividends(await call('DIVIDENDS', job.symbol)).filter((p) => p.exDate >= from);
+      store(job.symbol, { payments, dividendsFetchedAt: now.toISOString(), longHistory: true });
     }
   }
   return { unknown };

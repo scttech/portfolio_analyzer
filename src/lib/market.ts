@@ -7,6 +7,7 @@ import {
   splitAdjust,
   trailingAnnual,
   type ApiFunction,
+  type Earnings,
   type FundProfile,
   type History,
   type Payment,
@@ -37,6 +38,9 @@ export interface MarketEntry {
   /** Weekly closes for about two years, dated by the Sunday that starts the week. */
   weeks?: History;
   weeksFetchedAt?: string;
+  /** Null when the service has no company data for the symbol. */
+  earnings?: Earnings | null;
+  earningsFetchedAt?: string;
 }
 export type MarketCache = Record<string, MarketEntry>;
 
@@ -117,6 +121,15 @@ export function readBackupCache(backup: string): MarketCache {
       );
       entry.weeksFetchedAt = text(e.weeksFetchedAt);
     }
+    if (e.earnings === null || isObject(e.earnings)) {
+      const figure = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+      entry.earnings = e.earnings && {
+        eps: figure(e.earnings.eps),
+        dividend: figure(e.earnings.dividend),
+        sector: text(e.earnings.sector),
+      };
+      entry.earningsFetchedAt = text(e.earningsFetchedAt);
+    }
     cache[symbol] = entry;
   }
   return cache;
@@ -150,6 +163,10 @@ export function mergeCaches(a: MarketCache, b: MarketCache): MarketCache {
     if ((next.weeksFetchedAt ?? '') > (merged.weeksFetchedAt ?? '')) {
       const { weeks, weeksFetchedAt } = next;
       Object.assign(merged, { weeks, weeksFetchedAt });
+    }
+    if ((next.earningsFetchedAt ?? '') > (merged.earningsFetchedAt ?? '')) {
+      const { earnings, earningsFetchedAt } = next;
+      Object.assign(merged, { earnings, earningsFetchedAt });
     }
     if (next.massiveMissing !== undefined) merged.massiveMissing = next.massiveMissing;
     out[symbol] = merged;

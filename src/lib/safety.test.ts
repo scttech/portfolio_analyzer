@@ -47,6 +47,16 @@ describe('safety', () => {
     expect(safety(history(() => 1, 2018, { weeks }), 100, now)!.level).toBe('ok');
   });
 
+  it('weighs the payout ratio, except for property trusts', () => {
+    const paying = (eps: number, sector = 'UTILITIES') =>
+      safety(history(() => 0.25, 2018, { earnings: { eps, dividend: 1, sector } }), 100, now)!;
+    expect(paying(2)).toMatchObject({ level: 'ok', strengths: expect.arrayContaining(['Pays out 50% of earnings.']) });
+    expect(paying(1.25).level).toBe('watch');
+    expect(paying(0.5)).toMatchObject({ level: 'warning', concerns: ['Pays out 200% of earnings, more than it made.'] });
+    expect(paying(-1).level).toBe('warning');
+    expect(paying(0.5, 'REAL ESTATE').level).toBe('ok');
+  });
+
   it('does not judge a short record, and says nothing without payments', () => {
     expect(safety(history(() => 1, 2024), 100, now)!.level).toBe('unknown');
     expect(safety({ longHistory: true, adjusted: true, payments: [] }, 100, now)).toBeUndefined();

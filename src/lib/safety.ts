@@ -3,6 +3,7 @@
 import { trailingAnnual } from './alphaVantage';
 import { dividendRecord } from './dividendGrowth';
 import { paymentsOf, type MarketEntry } from './market';
+import { isPropertyTrust, payout } from './payout';
 
 export const SIGNAL_LIMITS = {
   highYield: 0.08,
@@ -10,6 +11,9 @@ export const SIGNAL_LIMITS = {
   priceFall: 0.2,
   /** Yearly change over five years. */
   shrinking: -0.02,
+  /** Share of earnings paid out: worth a look above the first, a warning above the second. */
+  highPayout: 0.75,
+  overPayout: 1,
 };
 
 export type Level = 'warning' | 'watch' | 'ok' | 'unknown';
@@ -47,6 +51,14 @@ export function safety(entry: MarketEntry | undefined, price: number | undefined
 
   const earlier = record.cuts.filter((year) => year !== (last?.cut ? last.year : undefined));
   if (earlier.length) concerns.push(`Cut before, in ${earlier.join(', ')}.`);
+
+  const paidOut = payout(entry!.earnings);
+  if (paidOut && !isPropertyTrust(entry!.earnings)) {
+    if (paidOut.kind === 'loss') warnings.push('Paying a dividend while losing money over the past year.');
+    else if (paidOut.ratio > SIGNAL_LIMITS.overPayout) warnings.push(`Pays out ${percent(paidOut.ratio)} of earnings, more than it made.`);
+    else if (paidOut.ratio > SIGNAL_LIMITS.highPayout) concerns.push(`Pays out ${percent(paidOut.ratio)} of earnings, leaving little room.`);
+    else strengths.push(`Pays out ${percent(paidOut.ratio)} of earnings.`);
+  }
 
   const current = price ?? entry!.price;
   const paid = trailingAnnual(paymentsOf(entry, now)!, now);

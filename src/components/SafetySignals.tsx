@@ -28,8 +28,8 @@ export default function SafetySignals({ rows }: { rows: Signaled[] }) {
         Dividend safety signals
       </Title>
       <Text size="sm" c="dimmed" mb="sm">
-        Reasons to look harder, drawn from past payments and prices. Company earnings and debt are not checked, so no
-        signal does not mean a dividend is safe.
+        Reasons to look harder, drawn from past payments, prices and, for individual stocks, payout ratios. Debt and
+        cash flow are not checked, so no signal does not mean a dividend is safe.
       </Text>
       {flagged.length === 0 ? (
         <Text mb="sm">No warning signs among the holdings checked.</Text>
@@ -92,9 +92,11 @@ export default function SafetySignals({ rows }: { rows: Signaled[] }) {
       {quiet.length > 0 && <Text size="sm" mt="sm">No warning signs: {names(quiet)}.</Text>}
       {unjudged.length > 0 && <Text size="sm" mt="xs">Too little history to judge: {names(unjudged)}.</Text>}
       <Text size="sm" c="dimmed" mt="sm">
-        "Worth a look" covers an earlier cut, a yield of {SIGNAL_LIMITS.highYield * 100}% or more, a price{' '}
-        {SIGNAL_LIMITS.priceFall * 100}% below its past-year high (needs history from the Risk tab) and dividends lower
-        than five years earlier. Option-income funds often trip these, because their payouts vary by design.
+        "Worth a look" covers any of: an earlier cut, a yield of {SIGNAL_LIMITS.highYield * 100}% or more, a price{' '}
+        {SIGNAL_LIMITS.priceFall * 100}% below its past-year high (needs history from the Risk tab), dividends lower
+        than five years earlier, or a payout above {SIGNAL_LIMITS.highPayout * 100}% of earnings (above{' '}
+        {SIGNAL_LIMITS.overPayout * 100}%, or during a loss, is a warning). Option-income funds often trip these, because
+        their payouts vary by design.
       </Text>
     </Paper>
   );

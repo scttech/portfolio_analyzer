@@ -39,8 +39,9 @@ The Dividends tab shows yearly dividends per share for up to ten years, adjusted
 It costs one request per holding, plus one where payments jump enough that a split needs ruling out.
 
 It also lists safety signals with their reasons: a recent or earlier cut, a yield of 8% or more, a price 20% below
-its past-year high (needs history from the Risk tab) and dividends lower than five years earlier. Company earnings
-and debt are not checked.
+its past-year high (needs history from the Risk tab), dividends lower than five years earlier and a high payout
+ratio. Payout ratios are fetched for individual stocks only, one Alpha Vantage request each, reused for 30 days.
+Debt and cash flow are not checked.
 
 ## What you own and fees
 

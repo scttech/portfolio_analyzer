@@ -145,7 +145,30 @@ export function trailingAnnual(payments: Payment[], now = new Date()) {
   return Number(sum.toFixed(6));
 }
 
-export type ApiFunction = 'GLOBAL_QUOTE' | 'DIVIDENDS' | 'SPLITS' | 'ETF_PROFILE' | 'TIME_SERIES_MONTHLY_ADJUSTED';
+/** Past-year figures per share for one company. */
+export interface Earnings {
+  /** Negative for a loss. */
+  eps?: number;
+  dividend?: number;
+  sector?: string;
+}
+
+/** Undefined when the service has no company data, as for a fund. */
+export function readOverview(json: Json): Earnings | undefined {
+  if (!json.Symbol) return undefined;
+  // Missing figures arrive as "None" or "-".
+  const figure = (v: unknown) => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : undefined);
+  const sector = typeof json.Sector === 'string' && json.Sector !== 'None' ? json.Sector : undefined;
+  return { eps: figure(json.DilutedEPSTTM) ?? figure(json.EPS), dividend: figure(json.DividendPerShare), sector };
+}
+
+export type ApiFunction =
+  | 'GLOBAL_QUOTE'
+  | 'DIVIDENDS'
+  | 'SPLITS'
+  | 'ETF_PROFILE'
+  | 'TIME_SERIES_MONTHLY_ADJUSTED'
+  | 'OVERVIEW';
 
 export async function request(fn: ApiFunction, symbol: string, apiKey: string): Promise<Json> {
   const params = new URLSearchParams({ function: fn, symbol: apiSymbol(symbol), apikey: apiKey });

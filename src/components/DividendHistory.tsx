@@ -5,7 +5,9 @@ import { useState } from 'react';
 import { money } from '../format';
 import DataTable from './DataTable';
 import LimitNote from './LimitNote';
+import PayoutRatios from './PayoutRatios';
 import SafetySignals from './SafetySignals';
+import { isStock } from '../lib/funds';
 import { safety } from '../lib/safety';
 import SymbolLink from './SymbolLink';
 import { LimitError } from '../lib/alphaVantage';
@@ -57,6 +59,10 @@ export default function DividendHistory({ holdings, onData }: Props) {
       };
     })
     .sort((a, b) => (b.income ?? 0) - (a.income ?? 0));
+
+  const isDirect = new Set(holdings.filter((h) => !h.cash && isStock(h)).map((h) => h.symbol));
+  // A stock known to pay nothing has no ratio worth a request.
+  const stocks = rows.filter((r) => isDirect.has(r.symbol) && r.income !== 0);
 
   // Largest income first, so a limited number of requests covers what matters most.
   const symbols = rows.map((r) => r.symbol);
@@ -255,6 +261,8 @@ export default function DividendHistory({ holdings, onData }: Props) {
       {known.some((r) => r.safety) && (
         <SafetySignals rows={known.flatMap((r) => (r.safety ? [{ symbol: r.symbol, income: r.income, safety: r.safety }] : []))} />
       )}
+
+      {stocks.length > 0 && <PayoutRatios stocks={stocks} cache={cache} onCache={setCache} />}
 
       {chosen && record && record.years.length > 0 && (
         <Paper>

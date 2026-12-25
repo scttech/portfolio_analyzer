@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { money } from '../format';
 import DataTable from './DataTable';
 import LimitNote from './LimitNote';
+import SafetySignals from './SafetySignals';
+import { safety } from '../lib/safety';
 import SymbolLink from './SymbolLink';
 import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
@@ -51,6 +53,7 @@ export default function DividendHistory({ holdings, onData }: Props) {
         income: h.annualDividend === undefined ? undefined : h.annualDividend * h.shares,
         record,
         status: record && verdict(record),
+        safety: safety(cache[h.symbol], h.price),
       };
     })
     .sort((a, b) => (b.income ?? 0) - (a.income ?? 0));
@@ -247,6 +250,10 @@ export default function DividendHistory({ holdings, onData }: Props) {
             markets.
           </Text>
         </Paper>
+      )}
+
+      {known.some((r) => r.safety) && (
+        <SafetySignals rows={known.flatMap((r) => (r.safety ? [{ symbol: r.symbol, income: r.income, safety: r.safety }] : []))} />
       )}
 
       {chosen && record && record.years.length > 0 && (

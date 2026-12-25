@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import type { MarketEntry } from './market';
+import { safety } from './safety';
+
+const now = new Date('2026-12-25T00:00:00Z');
+const history = (amount: (year: number) => number, from = 2018, more: Partial<MarketEntry> = {}): MarketEntry => ({
+  longHistory: true,
+  adjusted: true,
+  dividendsFetchedAt: now.toISOString(),
+  payments: Array.from({ length: 2026 - from + 1 }, (_, i) => from + i).flatMap((y) =>
+    ['03', '06', '09', '12'].map((m) => ({ exDate: `${y}-${m}-10`, amount: amount(y) })),
+  ),
+  ...more,
+});
+
+describe('safety', () => {
+  it('finds nothing wrong with a steady raiser', () => {
+    const result = safety(history((y) => 1 + (y - 2018) * 0.1), 200, now)!;
+    expect(result.level).toBe('ok');
+    expect(result.concerns).toEqual([]);
+    expect(result.strengths).toEqual(['No cuts in 7 years.', 'Paid more each year for 6 years.']);
+  });
+
+  it('warns about a recent cut, once for each way of seeing it', () => {
+    const result = safety(history((y) => (y >= 2025 ? 0.5 : 1)), 100, now)!;
+    expect(result.level).toBe('warning');
+    // Warnings come before the longer view.
+    expect(result.concerns).toEqual([
+      'Paid 50% less in 2025 than the year before.',
+      'Pays less per share than it did five years earlier.',
+    ]);
+  });
+
+  it('flags a high yield, a fallen price and an old cut', () => {
+    const weeks: [string, number][] = [['2026-06-07', 100], ['2026-12-20', 70]];
+    const result = safety(history((y) => (y === 2021 ? 1 : 2), 2018, { weeks }), 70, now)!;
+    expect(result.level).toBe('watch');
+    expect(result.concerns).toEqual([
+      'Cut before, in 2021.',
+      'Yields 11.4%. Payouts that high are often hard to keep up.',
+      'The price is 30% below its high of the past year, which lifts the yield.',
+    ]);
+  });
+
+  it('ignores a price too old to trust', () => {
+    const weeks: [string, number][] = [['2025-06-01', 100], ['2025-12-07', 70]];
+    expect(safety(history(() => 1, 2018, { weeks }), 100, now)!.level).toBe('ok');
+  });
+
+  it('does not judge a short record, and says nothing without payments', () => {
+    expect(safety(history(() => 1, 2024), 100, now)!.level).toBe('unknown');
+    expect(safety({ longHistory: true, adjusted: true, payments: [] }, 100, now)).toBeUndefined();
+    expect(safety(undefined, 100, now)).toBeUndefined();
+  });
+});

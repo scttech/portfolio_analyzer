@@ -38,6 +38,10 @@ A fund not looked up before costs up to 4 of the day's requests; fund details an
 The Dividends tab shows yearly dividends per share for up to ten years, adjusted for splits, and flags cuts.
 It costs one request per holding, plus one where payments jump enough that a split needs ruling out.
 
+It also lists safety signals with their reasons: a recent or earlier cut, a yield of 8% or more, a price 20% below
+its past-year high (needs history from the Risk tab) and dividends lower than five years earlier. Company earnings
+and debt are not checked.
+
 ## What you own and fees
 
 The What you own tab adds up the companies inside your funds with the stocks you hold directly, lists funds that

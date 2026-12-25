@@ -7,24 +7,14 @@ import DataTable from './DataTable';
 import SymbolLink from './SymbolLink';
 import { loadMassiveKey } from '../lib/apiKey';
 import { fetchHistory, jobState, needsHistory, stopHistory, subscribe } from '../lib/historyJob';
-import { loadCache, paymentsOf, type MarketCache } from '../lib/market';
-import { positions } from '../lib/lookThrough';
-import { analyze, correlation, MIN_WEEKS, pairs, weeklyReturns, type Asset } from '../lib/risk';
+import { loadCache } from '../lib/market';
+import { MARKET, portfolioRisk } from '../lib/portfolioRisk';
+import { correlation, MIN_WEEKS, pairs, type analyze } from '../lib/risk';
 import type { Holding } from '../lib/types';
 
-/** A total US market fund to compare against. */
-const MARKET = 'VTI';
 const MATRIX = 12;
 const percent = (n: number, digits = 1) => `${(n * 100).toFixed(digits)}%`;
 const compact = (n: number) => `$${Intl.NumberFormat('en-US', { notation: 'compact' }).format(n)}`;
-
-/** Total return series; one-time dividends count here, since they were money received. */
-function returnsOf(cache: MarketCache, symbol: string) {
-  const entry = cache[symbol];
-  const payments = entry?.payments;
-  const all = payments && entry.adjusted ? payments : paymentsOf(entry);
-  return weeklyReturns(entry?.weeks ?? [], all);
-}
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -88,17 +78,9 @@ export default function Risk({ holdings }: { holdings: Holding[] }) {
   const cache = useMemo(() => loadCache(), [job]);
   const massive = loadMassiveKey().key;
 
-  const { positions: list, unpriced } = positions(holdings, cache);
+  const { list, unpriced, result, covered } = portfolioRisk(holdings, cache);
   const symbols = [...new Set([MARKET, ...list.filter((p) => p.kind !== 'cash').map((p) => p.symbol)])];
   const pending = symbols.filter((s) => needsHistory(cache[s]));
-
-  const assets: Asset[] = list.map((p) => {
-    if (p.kind !== 'cash') return { symbol: p.symbol, value: p.value, returns: returnsOf(cache, p.symbol) };
-    const held = holdings.filter((h) => h.symbol === p.symbol);
-    const income = held.reduce((s, h) => s + (h.annualDividend ?? 0) * h.shares, 0);
-    return { symbol: p.symbol, value: p.value, returns: income / p.value };
-  });
-  const result = analyze(assets, returnsOf(cache, MARKET));
 
   if (!list.length) {
     return (
@@ -109,7 +91,6 @@ export default function Risk({ holdings }: { holdings: Holding[] }) {
   }
 
   const priceOnly = result?.holdings.filter((h) => !h.cash && !cache[h.symbol]?.payments).map((h) => h.symbol) ?? [];
-  const covered = result ? result.total / list.reduce((s, p) => s + p.value, 0) : 0;
 
   return (
     <Stack gap="lg">

@@ -4,6 +4,7 @@ import { dividendRecord, verdict } from './dividendGrowth';
 import { duplicates, exposure, fees, positions } from './lookThrough';
 import type { MarketCache } from './market';
 import { summarize } from './portfolio';
+import { MARKET, portfolioRisk } from './portfolioRisk';
 import type { Holding } from './types';
 
 export const LIMITS = {
@@ -12,6 +13,12 @@ export const LIMITS = {
   overlap: 0.6,
   expenseRatio: 0.005,
   oneCompany: 0.1,
+  /** Yearly swing as a multiple of the whole market's. */
+  swing: 1,
+  /** The same, when your answers call for caution. */
+  cautiousSwing: 0.6,
+  /** Share of the portfolio that needs history before all can be called well. */
+  covered: 0.9,
 };
 
 /** "unknown" means there is not enough data to say all is well. */
@@ -22,7 +29,7 @@ export interface Check {
   status: Status;
   detail: string;
   /** Tab with the full picture. */
-  tab: 'dividends' | 'exposure' | 'add' | 'plan' | 'portfolio';
+  tab: 'dividends' | 'exposure' | 'risk' | 'add' | 'plan' | 'portfolio';
 }
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
@@ -75,6 +82,34 @@ function mixCheck(holdings: Holding[], profile: Profile): Check {
   return { ...base, status: left ? 'unknown' : 'ok', detail: `Within ${LIMITS.drift} points of your ${target.own ? 'own target' : 'suggested mix'}.${left}` };
 }
 
+/** How much today's mix has swung, against the whole market and what you said you can bear. */
+function riskCheck(holdings: Holding[], profile: Profile, cache: MarketCache): Check | undefined {
+  const { list, result, covered } = portfolioRisk(holdings, cache);
+  if (!list.some((p) => p.kind !== 'cash')) return undefined;
+  const base = { title: 'Overall risk', tab: 'risk' } as const;
+  if (!result) return { ...base, status: 'unknown', detail: 'No price history yet. Get it on the Risk tab.' };
+
+  const why =
+    profile.risk === 'low'
+      ? 'you said a big fall would make you sell'
+      : profile.horizon === 'short'
+        ? 'you need the money soon'
+        : profile.goal === 'preserve'
+          ? 'your goal is protecting what you have'
+          : undefined;
+  const limit = why ? LIMITS.cautiousSwing : LIMITS.swing;
+  const { swing, drop } = result.portfolio.stats;
+  const high = swing > result.market.stats.swing * limit;
+  const figures = `Yearly swing ${percent(swing)} against ${percent(result.market.stats.swing)} for ${MARKET}; worst drop ${percent(-drop)} over ${result.weeks.length} weeks.`;
+  const verdict = high
+    ? why
+      ? ` That is more than ${percent(limit)} of the market's swing, and ${why}.`
+      : ' That is more than the market as a whole.'
+    : '';
+  const partial = covered < LIMITS.covered ? ` Only ${percent(covered)} of the portfolio has enough history.` : '';
+  return { ...base, status: high ? 'attention' : partial ? 'unknown' : 'ok', detail: figures + verdict + partial };
+}
+
 export function overview(holdings: Holding[], profile: Profile, cache: MarketCache, now = new Date()) {
   const summary = summarize(holdings);
   const { positions: held, unpriced } = positions(holdings, cache);
@@ -94,6 +129,8 @@ export function overview(holdings: Holding[], profile: Profile, cache: MarketCac
   const dividends = dividendCheck(holdings, cache, now);
   if (dividends) checks.push(dividends);
   if (holdings.length) checks.push(mixCheck(holdings, profile));
+  const risk = riskCheck(holdings, profile, cache);
+  if (risk) checks.push(risk);
 
   // A single company, counting what sits inside funds.
   const seen = exposure(held);

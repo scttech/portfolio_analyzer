@@ -11,6 +11,24 @@ const profile = (expenseRatio: number, holdings: FundProfile['holdings']): FundP
 const status = (checks: { title: string; status: string }[]) => Object.fromEntries(checks.map((c) => [c.title, c.status]));
 
 describe('overview', () => {
+  it('judges swings against the market, more strictly when you are cautious', () => {
+    const weeks = (size: number) => {
+      let close = 100;
+      return Array.from({ length: 61 }, (_, i): [string, number] => {
+        if (i) close *= 1 + (i % 2 ? size : -size);
+        return [new Date(Date.UTC(2025, 0, 5 + i * 7)).toISOString().slice(0, 10), close];
+      });
+    };
+    const cache: MarketCache = { VTI: { weeks: weeks(0.02) }, AAA: { weeks: weeks(0.016) }, BBB: { weeks: weeks(0.04) } };
+    const risk = (holdings: Holding[], profile: Profile = {}) =>
+      overview(holdings, profile, cache, now).checks.find((c) => c.title === 'Overall risk')!;
+
+    expect(risk([h('AAA')])).toMatchObject({ status: 'ok' });
+    expect(risk([h('AAA')], { risk: 'low' })).toMatchObject({ status: 'attention', detail: expect.stringContaining('sell') });
+    expect(risk([h('BBB')])).toMatchObject({ status: 'attention' });
+    expect(risk([h('AAA'), h('NEW')])).toMatchObject({ status: 'unknown', detail: expect.stringContaining('50%') });
+  });
+
   it('measures drift against your own target when chosen', () => {
     const holdings = [h('VTI'), h('BND')];
     const mix = (target: Profile['target']) =>
@@ -25,6 +43,7 @@ describe('overview', () => {
     expect(status(checks)).toEqual({
       'Dividend cuts': 'unknown',
       'Target mix': 'unknown',
+      'Overall risk': 'unknown',
       'One company': 'unknown',
       'Duplicate funds': 'unknown',
       'Fund fees': 'unknown',

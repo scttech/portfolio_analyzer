@@ -55,8 +55,9 @@ sells, and can favor income. It uses saved prices; a fund without one costs 2 re
 
 ## Overview
 
-The first tab lists dividend cuts, drift from your target mix, concentration, duplicate funds, fees and missing
-figures, from saved data only. Checks without enough data say so.
+The first tab lists dividend cuts, drift from your target mix, overall risk, concentration, duplicate funds, fees and
+missing figures, from saved data only. Checks without enough data say so. Overall risk is flagged when your mix has
+swung more than VTI, or more than 60% as much if your answers call for caution; it needs history from the Risk tab.
 
 ## Risk and correlation
 

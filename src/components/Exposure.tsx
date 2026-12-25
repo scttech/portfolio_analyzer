@@ -1,18 +1,17 @@
 import { Alert, Button, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
-import { money } from '../format';
+import { money, percent } from '../format';
 import DataTable from './DataTable';
 import LimitNote from './LimitNote';
 import SymbolLink from './SymbolLink';
-import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey } from '../lib/apiKey';
 import { duplicates, exposure, fees, fundsToFetch, lookupProfiles, positions } from '../lib/lookThrough';
-import { loadCache, mergeCaches, saveCache } from '../lib/market';
+import { loadCache } from '../lib/market';
 import type { Holding } from '../lib/types';
-import { DAILY_LIMIT, markExhausted, recordRequest, usage } from '../lib/usage';
+import { DAILY_LIMIT, usage } from '../lib/usage';
+import { failureMessage, lookupSession, requestBudget, STORAGE_FULL } from '../lib/lookup';
 
-const percent = (n: number, digits = 1) => `${(n * 100).toFixed(digits)}%`;
 const SHOWN = 25;
 
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -45,32 +44,21 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
 
   async function fetchFunds() {
     setBusy(true);
-    let latest = loadCache();
-    let done = 0;
-    let full = false;
+    const session = lookupSession({
+      onSaved: setCache,
+      onAnswer: (symbol, n) => setMessage(`Looked up ${symbol} (${n} of ${pending.length})…`),
+    });
     try {
-      await lookupProfiles(
-        pending,
-        key,
-        latest,
-        (next, symbol) => {
-          latest = mergeCaches(loadCache(), next);
-          full = !saveCache(latest) || full;
-          setCache(latest);
-          setMessage(`Looked up ${symbol} (${++done} of ${pending.length})…`);
-        },
-        { maxRequests: usage().remaining, onRequest: recordRequest },
-      );
+      await lookupProfiles(pending, key, session.cache, session.keep, requestBudget());
       setMessage(
-        full
-          ? 'Browser storage is full, so some of these lookups will be lost when you leave this page.'
-          : done < pending.length
+        session.full
+          ? STORAGE_FULL
+          : session.answers < pending.length
             ? "Today's requests are used up. Run it again tomorrow to continue."
             : 'Up to date.',
       );
     } catch (e) {
-      if (e instanceof LimitError) markExhausted();
-      setMessage(`Stopped: ${(e as Error).message} Anything already fetched has been kept.`);
+      setMessage(failureMessage(e));
     }
     setBusy(false);
   }

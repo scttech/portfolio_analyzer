@@ -2,23 +2,23 @@ import { LineChart } from '@mantine/charts';
 import { Alert, Autocomplete, Button, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
-import { money } from '../format';
+import { money, percent } from '../format';
 import DataTable from './DataTable';
 import DividendCheck from './DividendCheck';
 import LimitNote from './LimitNote';
 import SymbolLink from './SymbolLink';
-import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
-import { afterMassive, updateFromMassive } from '../lib/massive';
+import { afterMassive } from '../lib/massive';
 import { cleanSymbol, isMoneyMarket } from '../lib/cash';
 import { describeCuts, dividendRecord } from '../lib/dividendGrowth';
 import { KNOWN_SYMBOLS } from '../lib/categories';
 import { isStock } from '../lib/funds';
 import { lookupEarnings, needsEarnings } from '../lib/payout';
 import { annualized, fundSteps, growth, lookupFunds, overlap, summary, worstDrop } from '../lib/fundCompare';
-import { loadCache, mergeCaches, saveCache, type MarketCache } from '../lib/market';
+import { loadCache, type MarketCache } from '../lib/market';
 import type { Holding } from '../lib/types';
-import { DAILY_LIMIT, markExhausted, recordRequest, usage } from '../lib/usage';
+import { DAILY_LIMIT, usage } from '../lib/usage';
+import { failureMessage, lookupSession, requestBudget, STORAGE_FULL } from '../lib/lookup';
 
 interface Props {
   holdings: Holding[];
@@ -33,7 +33,6 @@ const PARTS = {
   TIME_SERIES_MONTHLY_ADJUSTED: 'total returns and the growth chart',
 } as const;
 
-const percent = (n: number | undefined, digits = 1) => (n === undefined ? '—' : `${(n * 100).toFixed(digits)}%`);
 const compact = (n: number) => `$${Intl.NumberFormat('en-US', { notation: 'compact' }).format(n)}`;
 const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -96,41 +95,36 @@ export default function FundCompare({ holdings, onData }: Props) {
 
   async function fetchData() {
     setBusy(true);
-    let latest = loadCache();
-    let done = 0;
+    const session = lookupSession({
+      onSaved: (next) => {
+        setCache(next);
+        onData(next);
+      },
+      onAnswer: (symbol, n) => setMessage(`Looked up ${symbol} (${n} answers so far)…`),
+    });
     try {
       if (massive) {
         setMessage('Getting prices and dividends from Massive…');
-        await updateFromMassive(symbols, (next) => {
-          setCache(next);
-          onData(next);
-        });
-        latest = loadCache();
+        await session.massive(symbols);
         setMessage('');
       }
-      const store = (next: MarketCache, symbol: string) => {
-        latest = mergeCaches(loadCache(), next);
-        saveCache(latest);
-        setCache(latest);
-        onData(latest);
-        setMessage(`Looked up ${symbol} (${++done} answers so far)…`);
-      };
-      const limits = () => ({ maxRequests: usage().remaining, onRequest: recordRequest });
-      const { unknown } = await lookupFunds(key ? symbols : [], key, latest, store, limits());
+      const { unknown } = await lookupFunds(key ? symbols : [], key, session.cache, session.keep, requestBudget());
       // Asked after the fund data, which is what shows whether a symbol is a company.
       if (key) {
-        await lookupEarnings(noPayout(latest).filter((s) => !unknown.includes(s)), key, latest, store, limits());
+        const companies = noPayout(session.cache).filter((s) => !unknown.includes(s));
+        await lookupEarnings(companies, key, session.cache, session.keep, requestBudget());
       }
       setMessage(
-        unknown.length
+        session.full
+          ? STORAGE_FULL
+          : unknown.length
           ? `No price found for: ${unknown.join(', ')}. Check the symbols.`
-          : usage().remaining === 0 && symbols.some((s) => fundSteps(latest[s]).length)
+          : usage().remaining === 0 && symbols.some((s) => fundSteps(session.cache[s]).length)
             ? "Today's requests are used up. Try again tomorrow for the rest."
             : '',
       );
     } catch (e) {
-      if (e instanceof LimitError) markExhausted();
-      setMessage(`Stopped: ${(e as Error).message} Anything already fetched has been kept.`);
+      setMessage(failureMessage(e));
     }
     setBusy(false);
   }

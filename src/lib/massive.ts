@@ -152,20 +152,22 @@ export async function massiveRefresh(
   onUpdate(current);
 }
 
-/** Does nothing without a key. Saves as it goes. */
+/** Does nothing without a key. Saves as it goes; false if the browser could not. */
 export async function updateFromMassive(symbols: string[], onUpdate: (cache: MarketCache) => void) {
   const { key } = loadMassiveKey();
-  if (!key || !symbols.length) return;
+  if (!key || !symbols.length) return true;
+  let saved = true;
   await massiveRefresh(
     symbols,
     loadCache(),
     (next) => {
       const merged = mergeCaches(loadCache(), next);
-      saveCache(merged);
+      saved = saveCache(merged) && saved;
       onUpdate(merged);
     },
     massiveClient(key),
   );
+  return saved;
 }
 
 /**

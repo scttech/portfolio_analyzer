@@ -1,5 +1,5 @@
 import { Anchor, Paper, Title } from '@mantine/core';
-import { money, number } from '../format';
+import { money, percent, number } from '../format';
 import { ACCOUNT_TYPES } from '../lib/accounts';
 import type { Combined } from '../lib/combine';
 import DataTable from './DataTable';
@@ -39,7 +39,7 @@ export function ByAccount({ accounts, onOpen }: { accounts: Combined['accounts']
             label: 'Share of value',
             right: true,
             value: (a) => a.value,
-            cell: (a) => (total ? `${((a.value / total) * 100).toFixed(1)}%` : '—'),
+            cell: (a) => percent(total ? a.value / total : undefined),
           },
         ]}
       />

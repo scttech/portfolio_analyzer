@@ -7,12 +7,13 @@ import { DETAIL_TTL_HOURS } from './fundCompare';
 import { isStock } from './funds';
 import { fetchHistory, needsHistory, stopHistory } from './historyJob';
 import { lookupProfiles } from './lookThrough';
-import { isFresh, loadCache, mergeCaches, PRICE_TTL_HOURS, refresh, saveCache, type MarketCache } from './market';
-import { afterMassive, updateFromMassive } from './massive';
+import { isFresh, loadCache, PRICE_TTL_HOURS, refresh, type MarketCache } from './market';
+import { afterMassive } from './massive';
 import { lookupEarnings, needsEarnings } from './payout';
 import { MARKET } from './portfolioRisk';
 import type { Portfolio } from './types';
 import { markExhausted, recordRequest, usage } from './usage';
+import { failureMessage, lookupSession, requestBudget, STORAGE_FULL } from './lookup';
 
 export interface Item {
   symbol: string;
@@ -142,37 +143,33 @@ export function stopAll() {
   set({ step: 'Stopping after the current request…' });
 }
 
-async function fromAlphaVantage(list: Item[], key: string) {
+async function fromAlphaVantage(list: Item[], key: string, session: ReturnType<typeof lookupSession>) {
   const unknown = Object.keys(notFound()).filter((s) => list.some((i) => i.symbol === s));
-  const keep = (next: MarketCache, symbol: string) => {
-    saveCache(mergeCaches(loadCache(), next));
-    bump({ step: `Alpha Vantage: ${symbol} answered, ${usage().remaining} requests left today.` });
-  };
   const limits = () => ({
-    maxRequests: usage().remaining,
+    ...requestBudget(),
     onRequest: () => {
       // Checked before counting, so a stop costs nothing.
       if (stopped) throw new Stopped();
       recordRequest();
     },
   });
-  const pending = () => needs(list, loadCache());
+  const pending = () => needs(list, session.cache);
   const usable = (symbols: string[]) => symbols.filter((s) => !unknown.includes(s));
   const prices = async (wanted: (i: Item) => boolean) => {
     const due = new Set(pending().price);
     const jobs = list
       .filter((i) => due.has(i.symbol) && wanted(i) && !unknown.includes(i.symbol))
       .map((i) => ({ symbol: i.symbol, needPrice: true, needDividends: false }));
-    const missed = (await refresh(jobs, key, loadCache(), keep, limits())).unknown;
+    const missed = (await refresh(jobs, key, session.cache, session.keep, limits())).unknown;
     unknown.push(...missed);
     rememberNotFound(missed);
   };
 
   // Most useful first: figures the totals lack, then detail, then fresher prices.
   await prices((i) => i.unpriced);
-  await lookupDividends(usable(pending().dividends), key, loadCache(), keep, limits());
-  await lookupProfiles(usable(pending().profile), key, loadCache(), keep, limits());
-  await lookupEarnings(usable(pending().earnings), key, loadCache(), keep, limits());
+  await lookupDividends(usable(pending().dividends), key, session.cache, session.keep, limits());
+  await lookupProfiles(usable(pending().profile), key, session.cache, session.keep, limits());
+  await lookupEarnings(usable(pending().earnings), key, session.cache, session.keep, limits());
   await prices((i) => !i.unpriced);
   return unknown;
 }
@@ -185,21 +182,25 @@ export async function fetchAll(list: Item[]) {
   const massive = loadMassiveKey().key;
   const { key } = loadApiKey();
   const notes: string[] = [];
+  const session = lookupSession({
+    onSaved: () => bump(),
+    onAnswer: (symbol) => set({ step: `Alpha Vantage: ${symbol} answered, ${usage().remaining} requests left today.` }),
+  });
   try {
     if (massive) {
       set({ step: 'Massive: latest prices and dividends…' });
-      const before = needs(list, loadCache());
-      await updateFromMassive([...new Set([...before.price, ...before.dividends])], () => bump());
+      const before = needs(list, session.cache);
+      await session.massive([...new Set([...before.price, ...before.dividends])]);
     }
     if (key && !stopped) {
       try {
-        const unknown = await fromAlphaVantage(list, key);
+        const unknown = await fromAlphaVantage(list, key, session);
         if (unknown.length) notes.push(`No price found for: ${unknown.join(', ')}.`);
       } catch (e) {
         if (e instanceof LimitError) markExhausted();
         else if (!(e instanceof Stopped)) throw e;
       }
-      if (usage().remaining === 0 && alphaRequests(list, loadCache()) > 0) {
+      if (usage().remaining === 0 && alphaRequests(list, session.cache) > 0) {
         notes.push("Today's Alpha Vantage requests are used up. The rest can be fetched tomorrow.");
       }
     }
@@ -208,8 +209,9 @@ export async function fetchAll(list: Item[]) {
       await fetchHistory(needs(list, loadCache()).weeks);
     }
   } catch (e) {
-    notes.push(`Stopped: ${(e as Error).message} Anything already fetched has been kept.`);
+    notes.push(failureMessage(e));
   }
+  if (session.full) notes.push(STORAGE_FULL);
   bump({ running: false, step: '', message: notes.join(' ') || (stopped ? 'Stopped.' : 'Done.') });
 }
 

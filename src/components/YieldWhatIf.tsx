@@ -1,17 +1,15 @@
-import { Alert, Button, Group, NumberInput, Paper, SimpleGrid, Slider, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Group, NumberInput, Paper, Slider, Stack, Text, Title } from '@mantine/core';
 import { useMemo, useState } from 'react';
-import { money } from '../format';
+import { cents, money, percent } from '../format';
 import { loadCache } from '../lib/market';
 import { safety } from '../lib/safety';
 import type { Holding } from '../lib/types';
 import { lines, needed, sliderRange, totals, type Line } from '../lib/whatIf';
 import DataTable from './DataTable';
 import DividendFlag from './DividendFlag';
+import StatBar from './StatBar';
 import SuggestAdds from './SuggestAdds';
 import SymbolLink from './SymbolLink';
-
-const percent = (n: number) => `${(n * 100).toFixed(2)}%`;
-const cents = (n: number) => Math.round(n * 100) / 100;
 
 interface Props {
   holdings: Holding[];
@@ -89,36 +87,25 @@ export default function YieldWhatIf({ holdings, allHoldings, provider, incomeGoa
         {goal !== undefined && (
           <Text mt="sm">
             {after.yield >= goal - 1e-6
-              ? `These balances reach your ${percent(goal)} target.`
-              : `${((goal - after.yield) * 100).toFixed(2)} points short of ${percent(goal)}. Each button below shows how much to add to that holding alone to get there.`}
+              ? `These balances reach your ${percent(goal, 2)} target.`
+              : `${((goal - after.yield) * 100).toFixed(2)} points short of ${percent(goal, 2)}. Each button below shows how much to add to that holding alone to get there.`}
           </Text>
         )}
       </Paper>
 
-      {/* Stays in view while you work down the page. */}
-      <Paper pos="sticky" top={0} p="sm" shadow="md" style={{ zIndex: 10 }}>
-        <SimpleGrid cols={3} spacing="xs" role="status">
-          {(
-            [
-              ['Yield', percent(after.yield), `now ${percent(before.yield)}`],
-              ['Annual dividend income', money(after.income), `now ${money(before.income)}`],
-              ['Balance', money(after.value), Math.abs(added) < 0.005 ? 'no change' : `${money(Math.abs(added))} ${added > 0 ? 'more' : 'less'}`],
-            ] as const
-          ).map(([label, value, note]) => (
-            <div key={label}>
-              <Text fz={{ base: 'xs', sm: 'sm' }} c="dimmed">
-                {label}
-              </Text>
-              <Text fz={{ base: 'md', sm: 26 }} fw={700} className="figures">
-                {value}
-              </Text>
-              <Text size="xs" c="dimmed">
-                {note}
-              </Text>
-            </div>
-          ))}
-        </SimpleGrid>
-      </Paper>
+      <StatBar
+        role="status"
+        cols={3}
+        stats={[
+          { label: 'Yield', value: percent(after.yield, 2), note: `now ${percent(before.yield, 2)}` },
+          { label: 'Annual dividend income', value: money(after.income), note: `now ${money(before.income)}` },
+          {
+            label: 'Balance',
+            value: money(after.value),
+            note: Math.abs(added) < 0.005 ? 'no change' : `${money(Math.abs(added))} ${added > 0 ? 'more' : 'less'}`,
+          },
+        ]}
+      />
 
       <SuggestAdds
         holdings={holdings}
@@ -152,7 +139,7 @@ export default function YieldWhatIf({ holdings, allHoldings, provider, incomeGoa
                 </>
               ),
             },
-            { label: 'Yield', right: true, value: (l) => l.yield, cell: (l) => percent(l.yield) },
+            { label: 'Yield', right: true, value: (l) => l.yield, cell: (l) => percent(l.yield, 2) },
             {
               label: 'Balance',
               value: (l) => l.value,

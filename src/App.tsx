@@ -27,7 +27,7 @@ import { GROUPS, groupOf } from './lib/navigation';
 import { backedUp, backupDue, downloadBackup, loadBackupRecord, saveBackupRecord, snoozed, type BackupRecord } from './lib/backupStatus';
 import { csvFilename, portfolioCsv } from './lib/exportCsv';
 import { applyPurchases, type Purchase } from './lib/newMoney';
-import { applyMarket, applyToPortfolios, loadCache, sizeToTarget } from './lib/market';
+import { applyMarket, applyToPortfolios, loadCache, sizeToTarget, type MarketCache } from './lib/market';
 import { loadData, parseData, saveData, STORAGE_KEY } from './lib/storage';
 import type { Holding, Portfolio, PortfolioKind } from './lib/types';
 
@@ -123,35 +123,35 @@ export default function App() {
     });
   }
 
-  function setCategory(symbol: string, category: Category | undefined) {
-    // A symbol means the same thing in every portfolio.
+  /** A symbol means the same thing in every portfolio. */
+  function setOnSymbol(symbol: string, patch: Partial<Holding>) {
     setData((d) => ({
       ...d,
       portfolios: d.portfolios.map((p) => ({
         ...p,
-        holdings: p.holdings.map((h) => (h.symbol === symbol ? { ...h, category } : h)),
+        holdings: p.holdings.map((h) => (h.symbol === symbol ? { ...h, ...patch } : h)),
       })),
     }));
   }
 
-  function setStock(symbol: string, stock: boolean) {
-    setData((d) => ({
-      ...d,
-      portfolios: d.portfolios.map((p) => ({
-        ...p,
-        holdings: p.holdings.map((h) => (h.symbol === symbol ? { ...h, stock } : h)),
-      })),
-    }));
+  /** Asks for a name, then saves and opens a potential portfolio in the active one's kind of account. */
+  function createPotential(title: string, suggested: string, holdings: (cache: MarketCache) => Holding[]) {
+    askName(title, suggested, (name) => {
+      const p = newPortfolio(name, 'potential');
+      p.account = active.account;
+      p.holdings = holdings(loadCache());
+      setData((d) => ({ ...d, portfolios: [...d.portfolios, p] }));
+      setActiveId(p.id);
+      setTab('portfolio');
+    });
   }
 
   function createFromPlan(
     picks: { symbol: string; category: Category; amount: number; price?: number }[],
     keep: Holding[],
   ) {
-    askName('New portfolio from plan', keep.length ? 'ETF version' : data.profile?.targetSource === 'own' ? 'My target mix' : 'Suggested mix', (name) => {
-      const p = newPortfolio(name, 'potential');
-      p.account = active.account;
-      const cache = loadCache();
+    const suggested = keep.length ? 'ETF version' : data.profile?.targetSource === 'own' ? 'My target mix' : 'Suggested mix';
+    createPotential('New portfolio from plan', suggested, (cache) => {
       const bought = picks.map(({ symbol, category, amount, price }) => {
         const held = keep.find((h) => h.symbol === symbol);
         const cash = symbol === 'SPAXX';
@@ -161,23 +161,14 @@ export default function App() {
         return applyMarket(sizeToTarget(holding), cache[symbol]);
       });
       const untouched = keep.filter((h) => !picks.some((x) => x.symbol === h.symbol)).map((h) => ({ ...h }));
-      p.holdings = [...untouched, ...bought];
-      setData((d) => ({ ...d, portfolios: [...d.portfolios, p] }));
-      setActiveId(p.id);
-      setTab('portfolio');
+      return [...untouched, ...bought];
     });
   }
 
   function createWithPurchases(purchases: Purchase[]) {
-    askName('New portfolio with these purchases', `${active.name} + new money`, (name) => {
-      const p = newPortfolio(name, 'potential');
-      p.account = active.account;
-      const cache = loadCache();
-      p.holdings = applyPurchases(active.holdings, purchases).map((h) => applyMarket(h, cache[h.symbol]));
-      setData((d) => ({ ...d, portfolios: [...d.portfolios, p] }));
-      setActiveId(p.id);
-      setTab('portfolio');
-    });
+    createPotential('New portfolio with these purchases', `${active.name} + new money`, (cache) =>
+      applyPurchases(active.holdings, purchases).map((h) => applyMarket(h, cache[h.symbol])),
+    );
   }
 
   function rename() {
@@ -324,8 +315,8 @@ export default function App() {
                 allHoldings={data.portfolios.flatMap((p) => p.holdings)}
                 cache={loadCache()}
                 onProfile={(profile) => setData((d) => ({ ...d, profile }))}
-                onCategory={setCategory}
-                onStock={setStock}
+                onCategory={(symbol, category) => setOnSymbol(symbol, { category })}
+                onStock={(symbol, stock) => setOnSymbol(symbol, { stock })}
                 onCreate={createFromPlan}
               />
             )}

@@ -1,5 +1,6 @@
 // Reasons to look harder at a dividend, listed one by one rather than boiled
 // down to a score. They come from past payments and prices, not company finances.
+import { percent } from '../format';
 import { trailingAnnual } from './alphaVantage';
 import { dividendRecord } from './dividendGrowth';
 import { paymentsOf, type MarketEntry } from './market';
@@ -25,7 +26,7 @@ export interface Safety {
   yield?: number;
 }
 
-const percent = (n: number) => `${Math.round(n * 100)}%`;
+const whole = (n: number) => percent(n, 0);
 
 /** How far the latest weekly close sits below the highest of the past year, if recent enough to say. */
 function fallFromHigh(entry: MarketEntry, now: Date) {
@@ -46,8 +47,8 @@ export function safety(entry: MarketEntry | undefined, price: number | undefined
   const strengths: string[] = [];
   const last = record.years[record.years.length - 1];
   if (record.recentFall === -1) warnings.push('Payments appear to have stopped.');
-  else if (record.recentFall !== undefined) warnings.push(`The latest payments are ${percent(-record.recentFall)} lower than a year earlier.`);
-  if (last?.cut) warnings.push(`Paid ${percent(-last.change!)} less in ${last.year} than the year before.`);
+  else if (record.recentFall !== undefined) warnings.push(`The latest payments are ${whole(-record.recentFall)} lower than a year earlier.`);
+  if (last?.cut) warnings.push(`Paid ${whole(-last.change!)} less in ${last.year} than the year before.`);
 
   const earlier = record.cuts.filter((year) => year !== (last?.cut ? last.year : undefined));
   if (earlier.length) concerns.push(`Cut before, in ${earlier.join(', ')}.`);
@@ -55,9 +56,9 @@ export function safety(entry: MarketEntry | undefined, price: number | undefined
   const paidOut = payout(entry!.earnings);
   if (paidOut && !isPropertyTrust(entry!.earnings)) {
     if (paidOut.kind === 'loss') warnings.push('Paying a dividend while losing money over the past year.');
-    else if (paidOut.ratio > SIGNAL_LIMITS.overPayout) warnings.push(`Pays out ${percent(paidOut.ratio)} of earnings, more than it made.`);
-    else if (paidOut.ratio > SIGNAL_LIMITS.highPayout) concerns.push(`Pays out ${percent(paidOut.ratio)} of earnings, leaving little room.`);
-    else strengths.push(`Pays out ${percent(paidOut.ratio)} of earnings.`);
+    else if (paidOut.ratio > SIGNAL_LIMITS.overPayout) warnings.push(`Pays out ${whole(paidOut.ratio)} of earnings, more than it made.`);
+    else if (paidOut.ratio > SIGNAL_LIMITS.highPayout) concerns.push(`Pays out ${whole(paidOut.ratio)} of earnings, leaving little room.`);
+    else strengths.push(`Pays out ${whole(paidOut.ratio)} of earnings.`);
   }
 
   const current = price ?? entry!.price;
@@ -68,7 +69,7 @@ export function safety(entry: MarketEntry | undefined, price: number | undefined
   }
   const fall = fallFromHigh(entry!, now);
   if (fall !== undefined && fall >= SIGNAL_LIMITS.priceFall) {
-    concerns.push(`The price is ${percent(fall)} below its high of the past year, which lifts the yield.`);
+    concerns.push(`The price is ${whole(fall)} below its high of the past year, which lifts the yield.`);
   }
   const five = record.growth[5];
   if (five !== undefined && five < SIGNAL_LIMITS.shrinking) {

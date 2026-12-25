@@ -1,6 +1,6 @@
 import { Alert, Button, Checkbox, Group, List, MultiSelect, NativeSelect, NumberInput, Paper, SegmentedControl, SimpleGrid, Table, Text, Title } from '@mantine/core';
 import { useState } from 'react';
-import { money } from '../format';
+import { cents, money, percent } from '../format';
 import { loadCache } from '../lib/market';
 import { defaultOutside, lookupOutside, OUTSIDE_CHOICES, outsideHoldings, pendingLookups } from '../lib/outsideFunds';
 import { safety } from '../lib/safety';
@@ -32,8 +32,6 @@ interface Result {
 
 const names = (list: string[]) => (list.length > 6 ? `${list.slice(0, 6).join(', ')} and ${list.length - 6} more` : list.join(', '));
 const share = (v: number | string) => (typeof v === 'number' && v > 0 ? v / 100 : undefined);
-const percent = (n: number) => `${(n * 100).toFixed(2)}%`;
-const cents = (n: number) => Math.round(n * 100) / 100;
 
 export default function SuggestAdds({ holdings, allHoldings, provider, targetText, onTarget, defaultIncome, onApply }: Props) {
   const [aim, setAim] = useState<'income' | 'yield'>('income');
@@ -108,7 +106,7 @@ export default function SuggestAdds({ holdings, allHoldings, provider, targetTex
       setResult({
         good: r.complete,
         headline: r.complete
-          ? `${money(goal)} a year takes ${money(r.total)} split like this, yielding ${percent(r.yield)}. That is ${
+          ? `${money(goal)} a year takes ${money(r.total)} split like this, yielding ${percent(r.yield, 2)}. That is ${
               gap > 0.005 ? `${money(gap)} more than you have` : `within what you have, leaving ${money(-gap)}`
             }.`
           : `The limits only let ${Math.floor(r.placed * 100)}% of the money be placed, so there is no full split. Raise or clear a limit.`,
@@ -130,8 +128,8 @@ export default function SuggestAdds({ holdings, allHoldings, provider, targetTex
     }
 
     const r = suggestAdds(considered, cache, { ...rules, ...(byIncome ? { income: goal } : { target: goal }) });
-    const wanted = byIncome ? `${money(goal)} a year` : percent(goal);
-    const got = byIncome ? `${money(r.income)} a year` : percent(r.yield);
+    const wanted = byIncome ? `${money(goal)} a year` : percent(goal, 2);
+    const got = byIncome ? `${money(r.income)} a year` : percent(r.yield, 2);
     setResult({
       good: r.reached,
       headline: r.reached
@@ -252,7 +250,7 @@ export default function SuggestAdds({ holdings, allHoldings, provider, targetTex
           {extra.waiting.length > 0 && (
             <Text size="sm" mb="xs">
               Not considered for lack of a saved price and dividend: {names(extra.waiting)}.
-              {!lookup.pending.length && ' Looking them up needs an API key, saved under Holdings, Data.'}
+              {!lookup.pending.length && ' Looking them up needs an API key, saved on the Portfolio tab.'}
             </Text>
           )}
           {lookup.pending.length > 0 && (
@@ -331,7 +329,7 @@ export default function SuggestAdds({ holdings, allHoldings, provider, targetTex
                         {money(x.change)}
                       </Table.Td>
                       <Table.Td ta="right">{money(x.balance)}</Table.Td>
-                      <Table.Td ta="right">{(x.share * 100).toFixed(1)}%</Table.Td>
+                      <Table.Td ta="right">{percent(x.share)}</Table.Td>
                       <Table.Td ta="right">{money(x.income)}</Table.Td>
                     </Table.Tr>
                   ))}

@@ -1,13 +1,13 @@
 // Dividend funds you do not hold that a suggestion may also draw on.
-import { LimitError } from './alphaVantage';
 import { loadApiKey, loadMassiveKey } from './apiKey';
 import { examplesFor } from './categories';
 import { lookupProfiles } from './lookThrough';
-import { loadCache, mergeCaches, refresh, saveCache, type MarketCache } from './market';
-import { massiveClient, updateFromMassive, weeklyCloses } from './massive';
+import { refresh, type MarketCache } from './market';
+import { massiveClient, weeklyCloses } from './massive';
 import { known } from './newMoney';
 import type { Holding } from './types';
-import { markExhausted, recordRequest, usage } from './usage';
+import { usage } from './usage';
+import { failureMessage, lookupSession, requestBudget, STORAGE_FULL } from './lookup';
 
 /** Widely held dividend funds to choose from. They are examples, not recommendations. */
 export const OUTSIDE_CHOICES =
@@ -55,37 +55,32 @@ export function pendingLookups(symbols: string[], cache: MarketCache, withHistor
 
 /** Fetches prices, dividends, what each fund holds and, if asked, past prices. Returns notes. */
 export async function lookupOutside(symbols: string[], withHistory: boolean) {
-  const keep = (next: MarketCache) => void saveCache(mergeCaches(loadCache(), next));
-  const limits = () => ({ maxRequests: usage().remaining, onRequest: recordRequest });
+  const session = lookupSession();
   let unknown: string[] = [];
   try {
-    await updateFromMassive(
-      symbols.filter((s) => loadCache()[s]?.price === undefined || loadCache()[s]?.payments === undefined),
-      () => {},
-    );
+    await session.massive(symbols.filter((s) => session.cache[s]?.price === undefined || session.cache[s]?.payments === undefined));
     const { key } = loadApiKey();
     if (key) {
-      const cache = loadCache();
       const jobs = symbols
-        .map((s) => ({ symbol: s, needPrice: cache[s]?.price === undefined, needDividends: cache[s]?.payments === undefined }))
+        .map((s) => ({ symbol: s, needPrice: session.cache[s]?.price === undefined, needDividends: session.cache[s]?.payments === undefined }))
         .filter((j) => j.needPrice || j.needDividends);
-      ({ unknown } = await refresh(jobs, key, cache, keep, limits()));
-      const profiles = symbols.filter((s) => !unknown.includes(s) && loadCache()[s]?.profile === undefined);
-      await lookupProfiles(profiles, key, loadCache(), keep, limits());
+      ({ unknown } = await refresh(jobs, key, session.cache, session.keep, requestBudget()));
+      const profiles = symbols.filter((s) => !unknown.includes(s) && session.cache[s]?.profile === undefined);
+      await lookupProfiles(profiles, key, session.cache, session.keep, requestBudget());
     }
     const massive = loadMassiveKey().key;
     if (withHistory && massive) {
       const get = massiveClient(massive);
       for (const s of symbols) {
-        const entry = loadCache()[s];
+        const entry = session.cache[s];
         if (entry?.weeks || entry?.massiveMissing) continue;
-        keep({ [s]: { weeks: await weeklyCloses(get, s), weeksFetchedAt: new Date().toISOString() } });
+        session.keep({ [s]: { weeks: await weeklyCloses(get, s), weeksFetchedAt: new Date().toISOString() } }, s);
       }
     }
   } catch (e) {
-    if (e instanceof LimitError) markExhausted();
-    return `Stopped: ${(e as Error).message} Anything already fetched has been kept.`;
+    return failureMessage(e);
   }
+  if (session.full) return STORAGE_FULL;
   if (unknown.length) return `No price found for: ${unknown.join(', ')}.`;
   return loadApiKey().key && usage().remaining === 0
     ? "Today's Alpha Vantage requests are used up. Run it again tomorrow for the rest."

@@ -2,7 +2,7 @@ import { LineChart } from '@mantine/charts';
 import { Alert, Button, Group, Paper, Progress, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useMemo, useSyncExternalStore } from 'react';
-import { money } from '../format';
+import { money, percent } from '../format';
 import DataTable from './DataTable';
 import SymbolLink from './SymbolLink';
 import { loadMassiveKey } from '../lib/apiKey';
@@ -13,7 +13,6 @@ import { correlation, MIN_WEEKS, pairs, type analyze } from '../lib/risk';
 import type { Holding } from '../lib/types';
 
 const MATRIX = 12;
-const percent = (n: number, digits = 1) => `${(n * 100).toFixed(digits)}%`;
 const compact = (n: number) => `$${Intl.NumberFormat('en-US', { notation: 'compact' }).format(n)}`;
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {

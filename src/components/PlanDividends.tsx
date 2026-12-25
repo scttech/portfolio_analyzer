@@ -1,12 +1,12 @@
 import { Button, Group, Text } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
-import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
 import { dividendSteps, lookupDividends } from '../lib/dividendLookup';
-import { loadCache, mergeCaches, saveCache, type MarketCache } from '../lib/market';
-import { afterMassive, updateFromMassive } from '../lib/massive';
-import { markExhausted, recordRequest, usage } from '../lib/usage';
+import { type MarketCache } from '../lib/market';
+import { afterMassive } from '../lib/massive';
+import { usage } from '../lib/usage';
+import { failureMessage, lookupSession, requestBudget, STORAGE_FULL } from '../lib/lookup';
 
 interface Props {
   /** Example funds, without cash. */
@@ -29,24 +29,13 @@ export default function PlanDividends({ symbols, cache, onCache }: Props) {
   async function fetchHistory() {
     setBusy(true);
     setMessage('');
+    const session = lookupSession({ onSaved: onCache });
     try {
-      await updateFromMassive(missing, onCache);
-      if (key) {
-        await lookupDividends(
-          missing,
-          key,
-          loadCache(),
-          (next) => {
-            const merged = mergeCaches(loadCache(), next);
-            saveCache(merged);
-            onCache(merged);
-          },
-          { maxRequests: usage().remaining, onRequest: recordRequest },
-        );
-      }
+      await session.massive(missing);
+      if (key) await lookupDividends(missing, key, session.cache, session.keep, requestBudget());
+      if (session.full) setMessage(STORAGE_FULL);
     } catch (e) {
-      if (e instanceof LimitError) markExhausted();
-      setMessage(`Stopped: ${(e as Error).message} Anything already fetched has been kept.`);
+      setMessage(failureMessage(e));
     }
     setBusy(false);
   }

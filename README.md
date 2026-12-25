@@ -8,7 +8,8 @@ Build and compare stock and ETF portfolios. Data stays in your browser's local s
 
     npm install
     npm run dev      # local development
-    npm test         # unit tests
+    npm test         # unit and screen tests (Vitest, React Testing Library)
+    npm run coverage # the same, with a report of what they reach
     npm run build    # production build in dist/
 
 ## Prices and dividends

@@ -10,14 +10,14 @@ import SafetySignals from './SafetySignals';
 import { isStock } from '../lib/funds';
 import { safety } from '../lib/safety';
 import SymbolLink from './SymbolLink';
-import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
-import { afterMassive, updateFromMassive } from '../lib/massive';
+import { afterMassive } from '../lib/massive';
 import { dividendRecord, verdict, type Verdict } from '../lib/dividendGrowth';
 import { dividendSteps, lookupDividends } from '../lib/dividendLookup';
-import { loadCache, mergeCaches, saveCache, type MarketCache } from '../lib/market';
+import { loadCache, type MarketCache } from '../lib/market';
 import type { Holding } from '../lib/types';
-import { DAILY_LIMIT, markExhausted, recordRequest, usage } from '../lib/usage';
+import { DAILY_LIMIT, usage } from '../lib/usage';
+import { failureMessage, lookupSession, requestBudget, STORAGE_FULL } from '../lib/lookup';
 
 interface Props {
   holdings: Holding[];
@@ -77,40 +77,30 @@ export default function DividendHistory({ holdings, onData }: Props) {
 
   async function fetchHistory() {
     setBusy(true);
-    let latest = loadCache();
-    let done = 0;
+    const session = lookupSession({
+      onSaved: (next) => {
+        setCache(next);
+        onData(next);
+      },
+      onAnswer: (symbol, n) => setMessage(`Looked up ${symbol} (${n} answers so far)…`),
+    });
     try {
       if (massive) {
         setMessage('Getting dividends from Massive…');
-        await updateFromMassive(symbols, (next) => {
-          setCache(next);
-          onData(next);
-        });
-        latest = loadCache();
+        await session.massive(symbols);
       }
-      await lookupDividends(
-        key ? symbols : [],
-        key,
-        latest,
-        (next, symbol) => {
-          latest = mergeCaches(loadCache(), next);
-          saveCache(latest);
-          setCache(latest);
-          onData(latest);
-          setMessage(`Looked up ${symbol} (${++done} answers so far)…`);
-        },
-        { maxRequests: usage().remaining, onRequest: recordRequest },
-      );
+      await lookupDividends(key ? symbols : [], key, session.cache, session.keep, requestBudget());
       setMessage(
-        !symbols.some((s) => dividendSteps(latest[s]))
-          ? 'Up to date.'
+        session.full
+          ? STORAGE_FULL
+          : !symbols.some((s) => dividendSteps(session.cache[s]))
+            ? 'Up to date.'
           : key
             ? "Today's Alpha Vantage requests are used up. Run it again tomorrow to continue."
             : 'Add an Alpha Vantage key for the symbols Massive does not cover.',
       );
     } catch (e) {
-      if (e instanceof LimitError) markExhausted();
-      setMessage(`Stopped: ${(e as Error).message} Anything already fetched has been kept.`);
+      setMessage(failureMessage(e));
     }
     setBusy(false);
   }

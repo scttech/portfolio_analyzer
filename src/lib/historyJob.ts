@@ -2,6 +2,7 @@
 // work lives here and carries on while you look at other tabs.
 import { loadMassiveKey } from './apiKey';
 import { isFresh, loadCache, mergeCaches, saveCache, type MarketEntry } from './market';
+import { failureMessage } from './lookup';
 import { massiveClient, updateFromMassive, weeklyCloses } from './massive';
 
 export const HISTORY_TTL_HOURS = 24 * 30;
@@ -60,7 +61,7 @@ export async function fetchHistory(symbols: string[]) {
     }
     set({ message: full ? 'Browser storage is full, so some history could not be saved.' : '' });
   } catch (e) {
-    set({ message: `Stopped: ${(e as Error).message} Anything already fetched has been kept.` });
+    set({ message: failureMessage(e) });
   }
   set({ running: false });
 }

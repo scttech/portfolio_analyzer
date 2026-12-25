@@ -1,22 +1,22 @@
 import { Alert, Button, Checkbox, Group, NativeSelect, NumberInput, Paper, Radio, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
-import { money, number } from '../format';
+import { money, number, percent } from '../format';
 import DataTable from './DataTable';
 import DividendCheck from './DividendCheck';
 import SymbolLink from './SymbolLink';
-import { LimitError } from '../lib/alphaVantage';
 import { currentMix, ownMix, targetMix, type Profile } from '../lib/allocation';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
-import { afterMassive, updateFromMassive } from '../lib/massive';
+import { afterMassive } from '../lib/massive';
 import { CATEGORIES, CATEGORY_KEYS, type Category } from '../lib/categories';
 import { dividendSteps, lookupDividends } from '../lib/dividendLookup';
-import { countRequests, loadCache, mergeCaches, refresh, saveCache, type MarketCache } from '../lib/market';
+import { countRequests, loadCache, refresh } from '../lib/market';
 import { lookupEarnings, needsEarnings } from '../lib/payout';
 import { safety } from '../lib/safety';
 import { candidates, known, purchases, type Aim, type Fund, type Purchase } from '../lib/newMoney';
 import { summarize } from '../lib/portfolio';
 import type { Holding } from '../lib/types';
-import { markExhausted, recordRequest, usage } from '../lib/usage';
+import { usage } from '../lib/usage';
+import { failureMessage, lookupSession, requestBudget, STORAGE_FULL } from '../lib/lookup';
 
 interface Props {
   profile: Profile;
@@ -65,7 +65,7 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
   const added = list.reduce((s, p) => s + p.yearlyIncome, 0);
   const income = summarize(holdings).income;
   const after = current.total + spent;
-  const share = (value: number, total: number) => `${total ? Math.round((value / total) * 100) : 0}%`;
+  const share = (value: number, total: number) => percent(total ? value / total : 0, 0);
   const afterValue = (k: Category) =>
     current.values[k] + list.filter((p) => p.category === k).reduce((s, p) => s + p.amount, 0);
   const isMine = (symbol: string) => CATEGORY_KEYS.some((k) => options[k].stocks.includes(symbol));
@@ -90,34 +90,30 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
 
   async function fetchDetails() {
     setBusy(true);
-    const keep = (next: MarketCache) => {
-      const merged = mergeCaches(loadCache(), next);
-      saveCache(merged);
-      setCache(merged);
-    };
-    const limits = () => ({ maxRequests: usage().remaining, onRequest: recordRequest });
+    const session = lookupSession({ onSaved: setCache });
     try {
-      await updateFromMassive([...new Set([...unpriced.map((p) => p.symbol), ...noHistory])], setCache);
+      await session.massive([...new Set([...unpriced.map((p) => p.symbol), ...noHistory])]);
       // Only what Massive did not have is left for Alpha Vantage.
       let unknown: string[] = [];
       if (key) {
-        const saved = loadCache();
-        ({ unknown } = await refresh(jobs.filter((j) => saved[j.symbol]?.price === undefined), key, saved, keep, limits()));
+        const unfilled = jobs.filter((j) => session.cache[j.symbol]?.price === undefined);
+        ({ unknown } = await refresh(unfilled, key, session.cache, session.keep, requestBudget()));
         // An unknown symbol would only waste more requests.
         const found = (s: string) => !unknown.includes(s);
-        await lookupDividends(noHistory.filter(found), key, loadCache(), keep, limits());
-        await lookupEarnings(noPayout.filter(found), key, loadCache(), keep, limits());
+        await lookupDividends(noHistory.filter(found), key, session.cache, session.keep, requestBudget());
+        await lookupEarnings(noPayout.filter(found), key, session.cache, session.keep, requestBudget());
       }
       setMessage(
-        unknown.length
+        session.full
+          ? STORAGE_FULL
+          : unknown.length
           ? `No price found for: ${unknown.join(', ')}.`
           : key && usage().remaining === 0
             ? "Today's Alpha Vantage requests are used up. Run it again tomorrow for the rest."
             : '',
       );
     } catch (e) {
-      if (e instanceof LimitError) markExhausted();
-      setMessage(`Stopped: ${(e as Error).message} Anything already fetched has been kept.`);
+      setMessage(failureMessage(e));
     }
     setBusy(false);
   }

@@ -5,11 +5,11 @@ import { money } from '../format';
 import DataTable from './DataTable';
 import LimitNote from './LimitNote';
 import SymbolLink from './SymbolLink';
-import { LimitError } from '../lib/alphaVantage';
 import { loadApiKey } from '../lib/apiKey';
-import { loadCache, mergeCaches, saveCache, type MarketCache } from '../lib/market';
+import { type MarketCache } from '../lib/market';
 import { isPropertyTrust, lookupEarnings, needsEarnings, payout } from '../lib/payout';
-import { DAILY_LIMIT, markExhausted, recordRequest, usage } from '../lib/usage';
+import { DAILY_LIMIT, usage } from '../lib/usage';
+import { failureMessage, lookupSession, requestBudget, STORAGE_FULL } from '../lib/lookup';
 
 interface Props {
   /** Individual stocks that pay, or might pay, a dividend; largest income first. */
@@ -35,25 +35,21 @@ export default function PayoutRatios({ stocks, cache, onCache }: Props) {
 
   async function fetchEarnings() {
     setBusy(true);
-    let latest = loadCache();
-    let done = 0;
+    const session = lookupSession({
+      onSaved: onCache,
+      onAnswer: (symbol, n) => setMessage(`Looked up ${symbol} (${n} of ${pending.length})…`),
+    });
     try {
-      await lookupEarnings(
-        pending,
-        key,
-        latest,
-        (next, symbol) => {
-          latest = mergeCaches(loadCache(), next);
-          saveCache(latest);
-          onCache(latest);
-          setMessage(`Looked up ${symbol} (${++done} of ${pending.length})…`);
-        },
-        { maxRequests: usage().remaining, onRequest: recordRequest },
+      await lookupEarnings(pending, key, session.cache, session.keep, requestBudget());
+      setMessage(
+        session.full
+          ? STORAGE_FULL
+          : session.answers < pending.length
+            ? "Today's requests are used up. Run it again tomorrow to continue."
+            : 'Up to date.',
       );
-      setMessage(done < pending.length ? "Today's requests are used up. Run it again tomorrow to continue." : 'Up to date.');
     } catch (e) {
-      if (e instanceof LimitError) markExhausted();
-      setMessage(`Stopped: ${(e as Error).message} Anything already fetched has been kept.`);
+      setMessage(failureMessage(e));
     }
     setBusy(false);
   }

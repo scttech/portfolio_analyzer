@@ -48,10 +48,18 @@ const CACHE_KEY = 'portfolio-analyzer:market';
 export const PRICE_TTL_HOURS = 24 * 7;
 export const DIVIDEND_TTL_HOURS = 24 * 30;
 
+// Reading is frequent and the text is large, so it is only parsed again once it changes.
+let parsed: { text: string; cache: MarketCache } | undefined;
+
+/** The result is shared between callers: build a new object rather than changing it. */
 export function loadCache(): MarketCache {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}');
-    return v && typeof v === 'object' ? (v as MarketCache) : {};
+    const text = localStorage.getItem(CACHE_KEY) ?? '{}';
+    if (parsed?.text !== text) {
+      const v: unknown = JSON.parse(text);
+      parsed = { text, cache: v && typeof v === 'object' ? (v as MarketCache) : {} };
+    }
+    return parsed.cache;
   } catch {
     return {}; // only a cache, so it can be fetched again
   }
@@ -135,38 +143,26 @@ export function readBackupCache(backup: string): MarketCache {
   return cache;
 }
 
-/** Keeps whichever price and whichever dividend history was fetched most recently. */
+/** Each kind of lookup: when it was fetched, and everything that came with it. */
+const LOOKUPS: [at: keyof MarketEntry, fields: (keyof MarketEntry)[]][] = [
+  ['priceFetchedAt', ['price', 'priceAsOf']],
+  ['dividendsFetchedAt', ['payments', 'longHistory', 'adjusted']],
+  ['splitsFetchedAt', ['splits']],
+  ['profileFetchedAt', ['profile']],
+  ['historyFetchedAt', ['history']],
+  ['weeksFetchedAt', ['weeks']],
+  ['earningsFetchedAt', ['earnings']],
+];
+
+/** Keeps whichever of each kind of lookup was fetched most recently. */
 export function mergeCaches(a: MarketCache, b: MarketCache): MarketCache {
   const out = { ...a };
   for (const [symbol, next] of Object.entries(b)) {
-    const merged = { ...out[symbol] };
-    if ((next.priceFetchedAt ?? '') > (merged.priceFetchedAt ?? '')) {
-      const { price, priceAsOf, priceFetchedAt } = next;
-      Object.assign(merged, { price, priceAsOf, priceFetchedAt });
-    }
-    if ((next.dividendsFetchedAt ?? '') > (merged.dividendsFetchedAt ?? '')) {
-      const { payments, dividendsFetchedAt, longHistory, adjusted } = next;
-      Object.assign(merged, { payments, dividendsFetchedAt, longHistory, adjusted });
-    }
-    if ((next.splitsFetchedAt ?? '') > (merged.splitsFetchedAt ?? '')) {
-      const { splits, splitsFetchedAt } = next;
-      Object.assign(merged, { splits, splitsFetchedAt });
-    }
-    if ((next.profileFetchedAt ?? '') > (merged.profileFetchedAt ?? '')) {
-      const { profile, profileFetchedAt } = next;
-      Object.assign(merged, { profile, profileFetchedAt });
-    }
-    if ((next.historyFetchedAt ?? '') > (merged.historyFetchedAt ?? '')) {
-      const { history, historyFetchedAt } = next;
-      Object.assign(merged, { history, historyFetchedAt });
-    }
-    if ((next.weeksFetchedAt ?? '') > (merged.weeksFetchedAt ?? '')) {
-      const { weeks, weeksFetchedAt } = next;
-      Object.assign(merged, { weeks, weeksFetchedAt });
-    }
-    if ((next.earningsFetchedAt ?? '') > (merged.earningsFetchedAt ?? '')) {
-      const { earnings, earningsFetchedAt } = next;
-      Object.assign(merged, { earnings, earningsFetchedAt });
+    const merged: MarketEntry = { ...out[symbol] };
+    for (const [at, fields] of LOOKUPS) {
+      if (String(next[at] ?? '') > String(merged[at] ?? '')) {
+        Object.assign(merged, Object.fromEntries([at, ...fields].map((f) => [f, next[f]])));
+      }
     }
     if (next.massiveMissing !== undefined) merged.massiveMissing = next.massiveMissing;
     out[symbol] = merged;

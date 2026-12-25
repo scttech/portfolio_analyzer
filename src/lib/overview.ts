@@ -1,3 +1,4 @@
+import { percent } from '../format';
 import { currentMix, ownMix, targetMix, type Profile } from './allocation';
 import { CATEGORIES, CATEGORY_KEYS } from './categories';
 import { dividendRecord } from './dividendGrowth';
@@ -34,7 +35,7 @@ export interface Check {
   tab: 'dividends' | 'exposure' | 'risk' | 'add' | 'plan' | 'portfolio';
 }
 
-const percent = (n: number) => `${Math.round(n * 100)}%`;
+const whole = (n: number) => percent(n, 0);
 const list = (items: string[], most = 5) =>
   items.length > most ? `${items.slice(0, most).join(', ')} and ${items.length - most} more` : items.join(', ');
 
@@ -120,13 +121,13 @@ function riskCheck(holdings: Holding[], profile: Profile, cache: MarketCache): C
   const limit = why ? LIMITS.cautiousSwing : LIMITS.swing;
   const { swing, drop } = result.portfolio.stats;
   const high = swing > result.market.stats.swing * limit;
-  const figures = `Yearly swing ${percent(swing)} against ${percent(result.market.stats.swing)} for ${MARKET}; worst drop ${percent(-drop)} over ${result.weeks.length} weeks.`;
+  const figures = `Yearly swing ${whole(swing)} against ${whole(result.market.stats.swing)} for ${MARKET}; worst drop ${whole(-drop)} over ${result.weeks.length} weeks.`;
   const verdict = high
     ? why
-      ? ` That is more than ${percent(limit)} of the market's swing, and ${why}.`
+      ? ` That is more than ${whole(limit)} of the market's swing, and ${why}.`
       : ' That is more than the market as a whole.'
     : '';
-  const partial = covered < LIMITS.covered ? ` Only ${percent(covered)} of the portfolio has enough history.` : '';
+  const partial = covered < LIMITS.covered ? ` Only ${whole(covered)} of the portfolio has enough history.` : '';
   return { ...base, status: high ? 'attention' : partial ? 'unknown' : 'ok', detail: figures + verdict + partial };
 }
 
@@ -161,15 +162,15 @@ export function overview(holdings: Holding[], profile: Profile, cache: MarketCac
       title: 'One company',
       tab: 'exposure',
       ...(share >= LIMITS.oneCompany
-        ? { status: 'attention', detail: `${top.symbol} is at least ${percent(share)} of the portfolio.` }
-        : nothingFound(looked.length, funds.length, 'funds', `No company found at ${percent(LIMITS.oneCompany)} or more.`)),
+        ? { status: 'attention', detail: `${top.symbol} is at least ${whole(share)} of the portfolio.` }
+        : nothingFound(looked.length, funds.length, 'funds', `No company found at ${whole(LIMITS.oneCompany)} or more.`)),
     });
   } else if (funds.length) {
     checks.push({ title: 'One company', tab: 'exposure', status: 'unknown', detail: 'No funds checked yet.' });
   }
 
   if (funds.length > 1) {
-    const pairs = duplicates(held, LIMITS.overlap).map((p) => `${p.a.symbol} and ${p.b.symbol} (${percent(p.weight)})`);
+    const pairs = duplicates(held, LIMITS.overlap).map((p) => `${p.a.symbol} and ${p.b.symbol} (${whole(p.weight)})`);
     checks.push({
       title: 'Duplicate funds',
       tab: 'exposure',

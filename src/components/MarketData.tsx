@@ -2,12 +2,12 @@ import { Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
 import { useState } from 'react';
 import { loadApiKey, loadMassiveKey, storeApiKey, storeMassiveKey } from '../lib/apiKey';
-import { afterMassive, updateFromMassive } from '../lib/massive';
+import { afterMassive } from '../lib/massive';
 import KeyField from './KeyField';
-import { LimitError } from '../lib/alphaVantage';
-import { countRequests, loadCache, plan, mergeCaches, refresh, saveCache, type MarketCache } from '../lib/market';
-import { DAILY_LIMIT, markExhausted, recordRequest, usage } from '../lib/usage';
+import { countRequests, loadCache, plan, refresh, type MarketCache } from '../lib/market';
+import { DAILY_LIMIT, usage } from '../lib/usage';
 import type { Holding } from '../lib/types';
+import { failureMessage, lookupSession, requestBudget, STORAGE_FULL } from '../lib/lookup';
 
 interface Props {
   holdings: Holding[];
@@ -30,30 +30,22 @@ export default function MarketData({ holdings, onData }: Props) {
 
   async function update() {
     setBusy(true);
-    let cache = loadCache();
-    onData(cache); // use anything already saved, at no cost
-    let done = 0;
+    const session = lookupSession({
+      onSaved: onData,
+      onAnswer: (symbol, n) => setMessage(`Looked up ${symbol} (${n} answers so far)…`),
+    });
+    onData(session.cache); // use anything already saved, at no cost
     try {
       if (massive.key) {
         setMessage('Getting prices and dividends from Massive…');
-        await updateFromMassive(listed, onData);
-        cache = loadCache();
+        await session.massive(listed);
       }
-      const pending = key ? plan(holdings, cache) : [];
-      const { unknown } = await refresh(
-        pending,
-        key,
-        cache,
-        (next, symbol) => {
-          cache = mergeCaches(loadCache(), next);
-          saveCache(cache);
-          onData(cache);
-          setMessage(`Looked up ${symbol} (${++done} answers so far)…`);
-        },
-        { maxRequests: usage().remaining, onRequest: recordRequest },
-      );
+      const pending = key ? plan(holdings, session.cache) : [];
+      const { unknown } = await refresh(pending, key, session.cache, session.keep, requestBudget());
       setMessage(
-        !key && plan(holdings, loadCache()).length
+        session.full
+          ? STORAGE_FULL
+          : !key && plan(holdings, session.cache).length
           ? 'Done. Add an Alpha Vantage key for anything Massive does not cover.'
           : unknown.length
           ? `Done. No price found for: ${unknown.join(', ')}. Check the symbols.`
@@ -62,8 +54,7 @@ export default function MarketData({ holdings, onData }: Props) {
             : 'Up to date.',
       );
     } catch (e) {
-      if (e instanceof LimitError) markExhausted();
-      setMessage(`Stopped: ${(e as Error).message} Anything already fetched has been kept.`);
+      setMessage(failureMessage(e));
     }
     setBusy(false);
   }

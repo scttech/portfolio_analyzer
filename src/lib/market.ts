@@ -5,6 +5,9 @@ import {
   request,
   trailingAnnual,
   yearsBefore,
+  type ApiFunction,
+  type FundProfile,
+  type History,
   type Payment,
 } from './alphaVantage';
 import type { Holding, Portfolio } from './types';
@@ -16,6 +19,11 @@ export interface MarketEntry {
   /** Payments from the last two years. */
   payments?: Payment[];
   dividendsFetchedAt?: string;
+  /** Null when the service has no fund data for the symbol. */
+  profile?: FundProfile | null;
+  profileFetchedAt?: string;
+  history?: History;
+  historyFetchedAt?: string;
 }
 export type MarketCache = Record<string, MarketEntry>;
 
@@ -60,6 +68,25 @@ export function readBackupCache(backup: string): MarketCache {
       );
       entry.dividendsFetchedAt = text(e.dividendsFetchedAt);
     }
+    if (e.profile === null || (isObject(e.profile) && Array.isArray(e.profile.sectors) && Array.isArray(e.profile.holdings))) {
+      const p = e.profile as FundProfile | null;
+      const pairs = <T extends unknown[]>(rows: T[]) =>
+        rows.filter((r) => Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'number');
+      entry.profile = p && {
+        expenseRatio: typeof p.expenseRatio === 'number' ? p.expenseRatio : undefined,
+        netAssets: typeof p.netAssets === 'number' ? p.netAssets : undefined,
+        inception: text(p.inception),
+        sectors: pairs(p.sectors),
+        holdings: pairs(p.holdings),
+      };
+      entry.profileFetchedAt = text(e.profileFetchedAt);
+    }
+    if (Array.isArray(e.history)) {
+      entry.history = (e.history as unknown[]).filter(
+        (r): r is History[number] => Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'number' && r[1] > 0,
+      );
+      entry.historyFetchedAt = text(e.historyFetchedAt);
+    }
     cache[symbol] = entry;
   }
   return cache;
@@ -77,6 +104,14 @@ export function mergeCaches(a: MarketCache, b: MarketCache): MarketCache {
     if ((next.dividendsFetchedAt ?? '') > (merged.dividendsFetchedAt ?? '')) {
       const { payments, dividendsFetchedAt } = next;
       Object.assign(merged, { payments, dividendsFetchedAt });
+    }
+    if ((next.profileFetchedAt ?? '') > (merged.profileFetchedAt ?? '')) {
+      const { profile, profileFetchedAt } = next;
+      Object.assign(merged, { profile, profileFetchedAt });
+    }
+    if ((next.historyFetchedAt ?? '') > (merged.historyFetchedAt ?? '')) {
+      const { history, historyFetchedAt } = next;
+      Object.assign(merged, { history, historyFetchedAt });
     }
     out[symbol] = merged;
   }
@@ -159,23 +194,18 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 type Request = typeof request;
 
 /**
- * Runs the jobs one request at a time, calling onUpdate after each answer so
- * nothing paid for out of the daily limit is lost.
+ * Sends requests one at a time, spaced out, counting each against the limit and
+ * retrying once if refused.
  */
-export async function refresh(
-  jobs: Job[],
+export function requester(
   apiKey: string,
-  cache: MarketCache,
-  onUpdate: (cache: MarketCache, symbol: string) => void,
   { send = request as Request, gapMs = 1500, maxRequests = Infinity, onRequest = () => {} } = {},
 ) {
   let used = 0;
-  const spent = () => used >= maxRequests;
-  const unknown: string[] = [];
-  let current = cache;
   let first = true;
+  const spent = () => used >= maxRequests;
 
-  async function call(fn: Parameters<Request>[0], symbol: string) {
+  async function call(fn: ApiFunction, symbol: string) {
     if (!first) await pause(gapMs);
     first = false;
     const attempt = () => {
@@ -191,6 +221,23 @@ export async function refresh(
       return attempt();
     }
   }
+  return { call, spent };
+}
+
+/**
+ * Runs the jobs one request at a time, calling onUpdate after each answer so
+ * nothing paid for out of the daily limit is lost.
+ */
+export async function refresh(
+  jobs: Job[],
+  apiKey: string,
+  cache: MarketCache,
+  onUpdate: (cache: MarketCache, symbol: string) => void,
+  options: Parameters<typeof requester>[1] = {},
+) {
+  const { call, spent } = requester(apiKey, options);
+  const unknown: string[] = [];
+  let current = cache;
 
   const store = (symbol: string, patch: MarketEntry) => {
     current = { ...current, [symbol]: { ...current[symbol], ...patch } };

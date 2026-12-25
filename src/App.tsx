@@ -23,6 +23,7 @@ import type { Holding, Portfolio, PortfolioKind } from './lib/types';
 // The chart library is large, so it loads only when a chart view is opened.
 const Projections = lazy(() => import('./components/Projections'));
 const IncomeCalendar = lazy(() => import('./components/IncomeCalendar'));
+const FundCompare = lazy(() => import('./components/FundCompare'));
 
 const initial = loadData();
 
@@ -241,7 +242,17 @@ export default function App() {
             </Suspense>
           </Tabs.Panel>
           <Tabs.Panel value="compare">
-            {active && <Compare portfolios={data.portfolios} activeId={active.id} monthly={data.profile?.monthly ?? 0} />}
+            <Stack gap="lg">
+              {active && <Compare portfolios={data.portfolios} activeId={active.id} monthly={data.profile?.monthly ?? 0} />}
+              <Suspense fallback={<Text>Loading…</Text>}>
+                {tab === 'compare' && (
+                  <FundCompare
+                    holdings={data.portfolios.flatMap((p) => p.holdings)}
+                    onData={(cache) => setData((d) => ({ ...d, portfolios: applyToPortfolios(d.portfolios, cache) }))}
+                  />
+                )}
+              </Suspense>
+            </Stack>
           </Tabs.Panel>
           <Tabs.Panel value="portfolio">
             <Stack gap="lg">

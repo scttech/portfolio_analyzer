@@ -49,6 +49,53 @@ export function readDividends(json: Json): Payment[] {
   });
 }
 
+export interface FundProfile {
+  /** Fractions, so 0.0018 is 0.18%. */
+  expenseRatio?: number;
+  netAssets?: number;
+  inception?: string;
+  sectors: [name: string, weight: number][];
+  /** Largest first. Cash, futures and other lines without a symbol are left out. */
+  holdings: [symbol: string, weight: number, name: string][];
+}
+
+/** Undefined when the service has no fund data, as for a single company. */
+export function readProfile(json: Json): FundProfile | undefined {
+  const list = (v: unknown) => (Array.isArray(v) ? (v as Record<string, string>[]) : []);
+  const figure = (v: unknown) => {
+    const n = typeof v === 'string' && v !== '' ? Number(v) : NaN;
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
+  };
+  const sectors = list(json.sectors).flatMap((s): FundProfile['sectors'] => {
+    const weight = figure(s.weight);
+    return s.sector && weight !== undefined ? [[s.sector, weight]] : [];
+  });
+  const holdings = list(json.holdings)
+    .flatMap((h): FundProfile['holdings'] => {
+      const weight = figure(h.weight);
+      return h.symbol && h.symbol !== 'n/a' && weight ? [[h.symbol, weight, h.description ?? '']] : [];
+    })
+    .sort((a, b) => b[1] - a[1]);
+  const expenseRatio = figure(json.net_expense_ratio);
+  if (expenseRatio === undefined && !sectors.length && !holdings.length) return undefined;
+  const inception = typeof json.inception_date === 'string' ? json.inception_date : undefined;
+  return { expenseRatio, netAssets: figure(json.net_assets), inception, sectors, holdings };
+}
+
+/** Month-end closes adjusted for splits and dividends, oldest first. */
+export type History = [date: string, close: number][];
+
+export function readHistory(json: Json): History {
+  const series = json['Monthly Adjusted Time Series'];
+  if (typeof series !== 'object' || series === null) return [];
+  return Object.entries(series as Record<string, Record<string, string>>)
+    .flatMap(([date, row]): History => {
+      const close = Number(row['5. adjusted close']);
+      return close > 0 ? [[date, close]] : [];
+    })
+    .sort((a, b) => a[0].localeCompare(b[0]));
+}
+
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 export function yearsBefore(now: Date, years: number) {
@@ -65,7 +112,9 @@ export function trailingAnnual(payments: Payment[], now = new Date()) {
   return Number(sum.toFixed(6));
 }
 
-export async function request(fn: 'GLOBAL_QUOTE' | 'DIVIDENDS', symbol: string, apiKey: string): Promise<Json> {
+export type ApiFunction = 'GLOBAL_QUOTE' | 'DIVIDENDS' | 'ETF_PROFILE' | 'TIME_SERIES_MONTHLY_ADJUSTED';
+
+export async function request(fn: ApiFunction, symbol: string, apiKey: string): Promise<Json> {
   const params = new URLSearchParams({ function: fn, symbol: apiSymbol(symbol), apikey: apiKey });
   let response: Response;
   try {

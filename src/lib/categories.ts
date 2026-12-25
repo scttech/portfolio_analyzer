@@ -25,6 +25,8 @@ const EXAMPLES_BY_SYMBOL = new Map(
 // "O" is a company (Realty Income), listed above only for its category.
 export const isKnownFund = (symbol: string) => symbol !== 'O' && EXAMPLES_BY_SYMBOL.has(symbol);
 
+export const KNOWN_SYMBOLS = [...EXAMPLES_BY_SYMBOL.keys()];
+
 /** Fidelity's ETFs by category, plus its money market fund. */
 const FIDELITY: Record<Category, string[]> = {
   us: ['FELC', 'ONEQ'],

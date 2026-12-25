@@ -22,6 +22,11 @@ Only `npm run dev` reads it; production builds leave it out.
 
 Never commit API keys, brokerage exports or backup files.
 
+## Compare two funds
+
+The Compare tab shows two funds side by side: yield, fees, total return, sectors, top holdings and overlap.
+A fund not looked up before costs up to 4 of the day's requests; fund details and history are reused for 30 days.
+
 ## Deploy
 
 Every push to `main` runs the tests, builds and publishes to

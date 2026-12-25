@@ -3,7 +3,7 @@ import { IconRefresh } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { loadApiKey, storeApiKey } from '../lib/apiKey';
 import { LimitError } from '../lib/alphaVantage';
-import { countRequests, loadCache, plan, refresh, saveCache, type MarketCache } from '../lib/market';
+import { countRequests, loadCache, plan, mergeCaches, refresh, saveCache, type MarketCache } from '../lib/market';
 import { DAILY_LIMIT, markExhausted, recordRequest, usage } from '../lib/usage';
 import type { Holding } from '../lib/types';
 
@@ -43,7 +43,7 @@ export default function MarketData({ holdings, onData }: Props) {
         key,
         cache,
         (next, symbol) => {
-          cache = next;
+          cache = mergeCaches(loadCache(), next);
           saveCache(cache);
           onData(cache);
           setMessage(`Looked up ${symbol} (${++done} answers so far)…`);

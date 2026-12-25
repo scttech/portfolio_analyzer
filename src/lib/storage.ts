@@ -1,3 +1,4 @@
+import { isAccountType } from './accounts';
 import { CATEGORY_KEYS } from './categories';
 import { newPortfolio } from './portfolio';
 import type { AppData, Holding, Portfolio } from './types';
@@ -43,6 +44,7 @@ function isPortfolio(v: unknown): v is Portfolio {
     typeof v.name === 'string' &&
     (v.kind === 'current' || v.kind === 'potential') &&
     typeof v.updatedAt === 'string' &&
+    (v.account === undefined || isAccountType(v.account)) &&
     Array.isArray(v.holdings) &&
     v.holdings.every(isHolding)
   );

@@ -69,6 +69,12 @@ sells, and can favor income. It uses saved prices; a fund without one costs 2 re
 Each purchase shows its dividend safety signals, and a payout ratio if it is a stock. It buys funds unless you pick
 one of your own stocks, which are listed once they have a category.
 
+## Account types
+
+Set **Account type** next to the portfolio name: Taxable, Traditional IRA or Roth IRA. It is saved with the portfolio and in backups, and copies and portfolios built from it keep it. It adds a tax note to the summary and Projections, adjusts the tax advice on the Plan tab and shows in Compare. No taxes are calculated.
+
+Use **New current portfolio** to keep each real account separate. When a broker export covers several accounts (Fidelity's "Account Name" column), the import asks which one to load and suggests its type from the name. Account numbers are not saved.
+
 ## Finding your way
 
 Views are grouped: **Overview**; **Holdings** (Portfolio, What you own, Data); **Planning** (Plan, Add money,

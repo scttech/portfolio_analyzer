@@ -43,7 +43,7 @@ const entered = (h: Holding) => [
 
 /** Short stand-in for everything you would lose. */
 export function fingerprint(data: AppData) {
-  const text = JSON.stringify([data.portfolios.map((p) => [p.name, p.kind, p.holdings.map(entered)]), data.profile ?? {}]);
+  const text = JSON.stringify([data.portfolios.map((p) => [p.name, p.kind, p.holdings.map(entered), ...(p.account ? [p.account] : [])]), data.profile ?? {}]);
   let hash = 5381;
   for (let i = 0; i < text.length; i++) hash = (hash * 33 + text.charCodeAt(i)) | 0;
   return `${text.length}:${hash >>> 0}`;

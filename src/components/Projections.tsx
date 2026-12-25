@@ -1,6 +1,7 @@
 import { LineChart } from '@mantine/charts';
 import { Alert, Group, NumberInput, Paper, SimpleGrid, Stack, Switch, Table, Text, Title } from '@mantine/core';
 import { money } from '../format';
+import { TAX_NOTES, type AccountType } from '../lib/accounts';
 import type { Holding } from '../lib/types';
 import OutcomeRange from './OutcomeRange';
 import SignalNotice from './SignalNotice';
@@ -15,6 +16,7 @@ interface Props {
   settings?: ProjectionSettings;
   onSettings: (s: ProjectionSettings) => void;
   holdings: Holding[];
+  account?: AccountType;
   /** Monthly dividend income wanted. */
   goal?: number;
 }
@@ -22,7 +24,7 @@ interface Props {
 const compact = (n: number) => `$${Intl.NumberFormat('en-US', { notation: 'compact' }).format(n)}`;
 const SERIES = SCENARIOS.map((s, i) => ({ name: s.name, color: `var(--series-${i + 1})` }));
 
-export default function Projections({ value, income, monthly, onMonthly, settings, onSettings, holdings, goal }: Props) {
+export default function Projections({ value, income, monthly, onMonthly, settings, onSettings, holdings, account, goal }: Props) {
   const { years, reinvest, swing, scenarios } = readSettings(settings);
   const save = (patch: Partial<ProjectionSettings>) =>
     onSettings({
@@ -57,6 +59,7 @@ export default function Projections({ value, income, monthly, onMonthly, setting
         <Text size="sm" c="dimmed" mb="sm">
           Starts at {money(value)} yielding {yieldPct.toFixed(2)}%. These are what-if scenarios, not forecasts: real
           returns vary widely year to year and can be negative. Taxes and inflation are not included.
+          {account && ` ${TAX_NOTES[account]}`}
         </Text>
         <Group align="flex-end" mb="md">
           <NumberInput

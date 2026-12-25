@@ -1,5 +1,6 @@
 import { Alert, Badge, Button, Group, Paper, Progress, Stack, Text, Title } from '@mantine/core';
 import { money } from '../format';
+import type { AccountType } from '../lib/accounts';
 import type { Profile } from '../lib/allocation';
 import { loadCache } from '../lib/market';
 import { overview, type Check, type Status } from '../lib/overview';
@@ -9,6 +10,7 @@ import Summary from './Summary';
 interface Props {
   holdings: Holding[];
   profile: Profile;
+  account?: AccountType;
   onOpen: (tab: Check['tab']) => void;
 }
 
@@ -26,7 +28,7 @@ const TABS: Record<Check['tab'], string> = {
   portfolio: 'Portfolio',
 };
 
-export default function Overview({ holdings, profile, onOpen }: Props) {
+export default function Overview({ holdings, profile, account, onOpen }: Props) {
   if (!holdings.length) {
     return (
       <Alert color="blue">
@@ -48,7 +50,7 @@ export default function Overview({ holdings, profile, onOpen }: Props) {
 
   return (
     <Stack gap="lg">
-      <Summary summary={summary} />
+      <Summary summary={summary} account={account} />
 
       <Paper>
         <Title order={2} size="h3" mb="xs">

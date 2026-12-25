@@ -1,18 +1,22 @@
 import { Button, FileButton, Group, List, NativeSelect, Paper, SimpleGrid, Spoiler, Text, Title } from '@mantine/core';
 import { IconUpload } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
-import { FIELDS, guessMapping, parseCsv, toHoldings, type CsvTable, type FieldKey, type Mapping } from '../lib/csv';
+import { ACCOUNT_TYPES, guessAccountType, type AccountType } from '../lib/accounts';
+import { accountsIn, FIELDS, guessMapping, onlyAccount, parseCsv, toHoldings, type CsvTable, type FieldKey, type Mapping } from '../lib/csv';
 import type { Holding } from '../lib/types';
 
 interface Props {
   hasHoldings: boolean;
-  onImport: (holdings: Holding[], mode: 'replace' | 'add') => void;
+  /** The type of the portfolio being imported into. */
+  account?: AccountType;
+  onImport: (holdings: Holding[], mode: 'replace' | 'add', account?: AccountType) => void;
 }
 
-export default function CsvImport({ hasHoldings, onImport }: Props) {
+export default function CsvImport({ hasHoldings, account, onImport }: Props) {
   const [table, setTable] = useState<CsvTable>();
   const [mapping, setMapping] = useState<Mapping>({});
   const [message, setMessage] = useState('');
+  const [chosen, setChosen] = useState('');
   const reset = useRef<() => void>(null);
 
   async function pick(file: File | null) {
@@ -22,14 +26,22 @@ export default function CsvImport({ hasHoldings, onImport }: Props) {
     setMessage(parsed.rows.length ? '' : 'No rows found in that file.');
     setTable(parsed.rows.length ? parsed : undefined);
     setMapping(guessMapping(parsed.headers));
+    setChosen('');
   }
 
   const ready = mapping.symbol !== undefined && mapping.shares !== undefined;
-  const result = table && ready ? toHoldings(table, mapping) : undefined;
+  const accounts = table ? accountsIn(table) : [];
+  const several = accounts.length > 1;
+  // With several accounts, one has to be picked, or all of them on purpose.
+  const picked = several ? chosen : (accounts[0] ?? '');
+  const rows = table && several && picked !== '*' ? onlyAccount(table, picked) : table;
+  const result = rows && ready && (!several || chosen) ? toHoldings(rows, mapping) : undefined;
+  // Never replaces a type the user already set.
+  const guessed = account || picked === '*' ? undefined : guessAccountType(picked);
 
   function finish(mode: 'replace' | 'add') {
     if (!result) return;
-    onImport(result.holdings, mode);
+    onImport(result.holdings, mode, guessed);
     setMessage(`Holdings imported: ${result.holdings.length}.`);
     setTable(undefined);
   }
@@ -77,8 +89,27 @@ export default function CsvImport({ hasHoldings, onImport }: Props) {
               />
             ))}
           </SimpleGrid>
+          {several && (
+            <NativeSelect
+              mt="md"
+              label="Which account should go into this portfolio?"
+              description="Give each account its own portfolio to keep its type separate."
+              value={chosen}
+              onChange={(e) => setChosen(e.currentTarget.value)}
+              data={[
+                { value: '', label: 'Choose an account' },
+                ...accounts.map((a) => ({ value: a, label: a })),
+                { value: '*', label: 'All accounts combined' },
+              ]}
+            />
+          )}
           {result && (
             <>
+              {guessed && (
+                <Text size="sm" mt="md">
+                  This portfolio will be marked as {ACCOUNT_TYPES[guessed]}. You can change that at the top of the page.
+                </Text>
+              )}
               <Text mt="md">
                 {result.holdings.length} holdings found:{' '}
                 {result.holdings.map((h) => `${h.symbol} (${h.shares})`).join(', ') || 'none'}

@@ -1,3 +1,4 @@
+import type { AccountType } from './accounts';
 import type { Profile } from './allocation';
 import type { Category } from './categories';
 
@@ -34,6 +35,8 @@ export interface Portfolio {
   id: string;
   name: string;
   kind: PortfolioKind;
+  /** How it is taxed; unset until the user says. */
+  account?: AccountType;
   holdings: Holding[];
   updatedAt: string;
 }

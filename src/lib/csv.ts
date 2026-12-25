@@ -32,6 +32,23 @@ export function parseCsv(text: string): CsvTable {
   return { headers: (all[start] ?? []).map((h) => h.trim()), rows: all.slice(start + 1) };
 }
 
+const accountColumn = (table: CsvTable) => table.headers.findIndex((h) => /^account( name)?$/i.test(h));
+
+/** The broker's accounts in the file, when there is a column naming them. */
+export function accountsIn(table: CsvTable): string[] {
+  const at = accountColumn(table);
+  if (at < 0) return [];
+  // Footer lines have no symbol, so their text is not an account.
+  const symbolAt = table.headers.findIndex((h) => /^(symbol|ticker)/i.test(h));
+  const names = table.rows.filter((r) => r[symbolAt]?.trim()).map((r) => r[at]?.trim() ?? '');
+  return [...new Set(names.filter(Boolean))];
+}
+
+export function onlyAccount(table: CsvTable, name: string): CsvTable {
+  const at = accountColumn(table);
+  return { headers: table.headers, rows: table.rows.filter((r) => r[at]?.trim() === name) };
+}
+
 export function guessMapping(headers: string[]): Mapping {
   const mapping: Mapping = {};
   const used = new Set<number>();

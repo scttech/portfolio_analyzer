@@ -1,6 +1,7 @@
 import { NativeSelect, Paper, SimpleGrid, Table, Text, Title } from '@mantine/core';
 import { useState } from 'react';
 import { money } from '../format';
+import { ACCOUNT_TYPES } from '../lib/accounts';
 import { currentMix } from '../lib/allocation';
 import { CATEGORIES, CATEGORY_KEYS } from '../lib/categories';
 import { incomeSignals } from '../lib/incomeSignals';
@@ -41,6 +42,7 @@ export default function Compare({ portfolios, activeId, monthly }: { portfolios:
   const percent = (n: number | undefined) => (n === undefined ? '—' : `${n.toFixed(1)}%`);
 
   const rows: [string, ...string[]][] = [
+    ['Account type', ...[a, b].map((p) => (p.account ? ACCOUNT_TYPES[p.account] : 'Not set'))],
     ['Value', ...sides.map((x) => money(x.s.value))],
     ['Annual dividend income', ...sides.map((x) => money(x.s.income))],
     ['Monthly average', ...sides.map((x) => money(x.s.income / 12))],
@@ -90,7 +92,7 @@ export default function Compare({ portfolios, activeId, monthly }: { portfolios:
         </Table>
       </Table.ScrollContainer>
       <Text size="sm" c="dimmed" mt="sm">
-        Projections reinvest dividends and add {money(monthly)} a month. Category shares count only categorized
+        Figures are before taxes. Projections reinvest dividends and add {money(monthly)} a month. Category shares count only categorized
         holdings. Dividend signals use saved history; fetch it on the Dividends tab, one portfolio at a time.
         {incomplete && ' Some holdings lack a price or dividend, so these totals are incomplete.'}
       </Text>

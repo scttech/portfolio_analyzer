@@ -15,6 +15,7 @@ import { askName } from './components/NameForm';
 import PlanView from './components/PlanView';
 import Summary from './components/Summary';
 import ThemeToggle from './components/ThemeToggle';
+import { ACCOUNT_TYPES, isAccountType } from './lib/accounts';
 import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './lib/portfolio';
 import type { Category } from './lib/categories';
 import { download } from './lib/download';
@@ -106,8 +107,9 @@ export default function App() {
   }
 
   function create(kind: PortfolioKind, copyFrom?: Portfolio) {
-    askName('New portfolio', copyFrom ? `${copyFrom.name} (idea)` : 'New idea', (name) => {
+    askName('New portfolio', copyFrom ? `${copyFrom.name} (idea)` : kind === 'current' ? 'My account' : 'New idea', (name) => {
       const p = newPortfolio(name, kind);
+      p.account = copyFrom?.account;
       if (copyFrom) p.holdings = copyFrom.holdings.map((h) => ({ ...h }));
       setData((d) => ({ ...d, portfolios: [...d.portfolios, p] }));
       setActiveId(p.id);
@@ -141,6 +143,7 @@ export default function App() {
   ) {
     askName('New portfolio from plan', keep.length ? 'ETF version' : data.profile?.targetSource === 'own' ? 'My target mix' : 'Suggested mix', (name) => {
       const p = newPortfolio(name, 'potential');
+      p.account = active.account;
       const cache = loadCache();
       const bought = picks.map(({ symbol, category, amount, price }) => {
         const held = keep.find((h) => h.symbol === symbol);
@@ -161,6 +164,7 @@ export default function App() {
   function createWithPurchases(purchases: Purchase[]) {
     askName('New portfolio with these purchases', `${active.name} + new money`, (name) => {
       const p = newPortfolio(name, 'potential');
+      p.account = active.account;
       const cache = loadCache();
       p.holdings = applyPurchases(active.holdings, purchases).map((h) => applyMarket(h, cache[h.symbol]));
       setData((d) => ({ ...d, portfolios: [...d.portfolios, p] }));
@@ -211,7 +215,24 @@ export default function App() {
                 miw={220}
                 value={active.id}
                 onChange={(e) => setActiveId(e.currentTarget.value)}
-                data={data.portfolios.map((p) => ({ value: p.id, label: `${p.name} (${p.kind})` }))}
+                data={data.portfolios.map((p) => ({
+                  value: p.id,
+                  label: `${p.name} (${p.kind}${p.account ? `, ${ACCOUNT_TYPES[p.account]}` : ''})`,
+                }))}
+              />
+            )}
+            {active && (
+              <NativeSelect
+                label="Account type"
+                value={active.account ?? ''}
+                onChange={(e) => {
+                  const value = e.currentTarget.value;
+                  update((p) => ({ ...p, account: isAccountType(value) ? value : undefined }));
+                }}
+                data={[
+                  { value: '', label: 'Not set' },
+                  ...Object.entries(ACCOUNT_TYPES).map(([value, label]) => ({ value, label })),
+                ]}
               />
             )}
             <Button onClick={() => create('potential')} leftSection={<IconPlus size={16} />}>
@@ -246,11 +267,10 @@ export default function App() {
                 </Button>
               </>
             )}
-            {!data.portfolios.some((p) => p.kind === 'current') && (
-              <Button variant="default" onClick={() => create('current')}>
-                New current portfolio
-              </Button>
-            )}
+            {/* One for each real account you hold. */}
+            <Button variant="default" onClick={() => create('current')}>
+              New current portfolio
+            </Button>
           </Group>
         </Paper>
 
@@ -276,7 +296,7 @@ export default function App() {
           <Tabs.Panel value="overview">
             {/* Mounted only when open, so it reads the latest saved lookups. */}
             {tab === 'overview' && active && (
-              <Overview holdings={active.holdings} profile={data.profile ?? {}} onOpen={setTab} />
+              <Overview holdings={active.holdings} profile={data.profile ?? {}} account={active.account} onOpen={setTab} />
             )}
           </Tabs.Panel>
           <Tabs.Panel value="plan">
@@ -311,6 +331,7 @@ export default function App() {
             {tab === 'projections' && summary && (
               <Projections
                 holdings={active.holdings}
+                account={active.account}
                 goal={data.profile?.incomeTarget}
                 value={summary.value}
                 income={summary.income}
@@ -365,7 +386,7 @@ export default function App() {
             <Stack gap="lg">
         {active && summary && (
           <Stack gap="lg" key={active.id}>
-            <Summary summary={summary} />
+            <Summary summary={summary} account={active.account} />
             {(summary.missingPrice > 0 || summary.missingDividend > 0) && (
               <Alert color="blue" variant="light">
                 Totals are incomplete. Holdings missing a price: {summary.missingPrice}. Missing a dividend:{' '}
@@ -382,13 +403,14 @@ export default function App() {
             />
             <CsvImport
               hasHoldings={active.holdings.length > 0}
-              onImport={(imported, mode) =>
+              account={active.account}
+              onImport={(imported, mode, account) =>
                 update((p) => {
                   const cache = loadCache();
                   const holdings = prepareImport(imported, p.holdings, new Date().toISOString().slice(0, 10)).map((h) =>
                     applyMarket(h, cache[h.symbol]),
                   );
-                  return { ...p, holdings: mode === 'replace' ? holdings : addHoldings(p.holdings, holdings) };
+                  return { ...p, account: account ?? p.account, holdings: mode === 'replace' ? holdings : addHoldings(p.holdings, holdings) };
                 })
               }
             />

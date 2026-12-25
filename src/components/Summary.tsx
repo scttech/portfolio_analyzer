@@ -1,9 +1,15 @@
-import { Group, Paper, SimpleGrid, Text, ThemeIcon } from '@mantine/core';
+import { Group, Paper, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
 import { IconCalendarMonth, IconCoins, IconPercentage, IconWallet } from '@tabler/icons-react';
 import { money } from '../format';
+import { ACCOUNT_TYPES, TAX_NOTES, type AccountType } from '../lib/accounts';
 import type { summarize } from '../lib/portfolio';
 
-export default function Summary({ summary }: { summary: ReturnType<typeof summarize> }) {
+interface Props {
+  summary: ReturnType<typeof summarize>;
+  account?: AccountType;
+}
+
+export default function Summary({ summary, account }: Props) {
   const cards = [
     ['Value', money(summary.value), IconWallet],
     ['Annual dividend income', money(summary.income), IconCoins],
@@ -12,6 +18,7 @@ export default function Summary({ summary }: { summary: ReturnType<typeof summar
   ] as const;
 
   return (
+    <Stack gap="xs">
     <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }}>
       {cards.map(([label, value, Icon]) => (
         <Paper key={label} p="md">
@@ -29,5 +36,11 @@ export default function Summary({ summary }: { summary: ReturnType<typeof summar
         </Paper>
       ))}
     </SimpleGrid>
+    {account && (
+      <Text size="sm" c="dimmed">
+        {ACCOUNT_TYPES[account]} account. {TAX_NOTES[account]}
+      </Text>
+    )}
+    </Stack>
   );
 }

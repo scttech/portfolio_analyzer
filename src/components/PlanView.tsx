@@ -2,6 +2,7 @@ import { Accordion, Alert, Box, Button, Checkbox, Group, List, NativeSelect, Num
 import { lazy, Suspense, useState } from 'react';
 import { money } from '../format';
 import DataTable from './DataTable';
+import { ACCOUNT_TYPES, TAX_NOTES, withAccount } from '../lib/accounts';
 import DividendCheck from './DividendCheck';
 import PlanDividends from './PlanDividends';
 import { ACCOUNTS, blendedYield, capitalFor, currentMix, deposit, GOALS, HORIZONS, ownMix, RISKS, roundTo100, suggest, targetMix, type Mix, type Profile } from '../lib/allocation';
@@ -47,8 +48,11 @@ export default function PlanView({ profile, portfolio, allHoldings, cache: saved
   const flagged = (level: Level) =>
     portfolio.holdings.filter((h) => isStock(h) && safety(cache[h.symbol], h.price)?.level === level).map((h) => h.symbol);
   const set = (patch: Partial<Profile>) => onProfile({ ...profile, ...patch });
-  const result = targetMix(profile);
-  const suggestion = suggest(profile);
+  const account = portfolio.account;
+  // For advice about taxes; saved answers stay as they were.
+  const effective = withAccount(profile, account);
+  const result = targetMix(effective);
+  const suggestion = suggest(effective);
   const useOwn = profile.targetSource === 'own';
   const own = ownMix(profile);
   const targetLabel = useOwn ? 'Target' : 'Suggested';
@@ -86,7 +90,12 @@ export default function PlanView({ profile, portfolio, allHoldings, cache: saved
           About you
         </Title>
         <Stack>
-          {QUESTIONS.map(([key, label, options]) => (
+          {QUESTIONS.map(([key, label, options]) =>
+            key === 'account' && account ? (
+              <Text key={key} size="sm">
+                <b>{ACCOUNT_TYPES[account]} account.</b> {TAX_NOTES[account]} Change the type at the top of the page.
+              </Text>
+            ) : (
             <Radio.Group
               key={key}
               label={label}
@@ -99,7 +108,8 @@ export default function PlanView({ profile, portfolio, allHoldings, cache: saved
                 ))}
               </Group>
             </Radio.Group>
-          ))}
+            ),
+          )}
           <Radio.Group
             label="Which funds should the examples favor?"
             value={provider}
@@ -311,7 +321,7 @@ export default function PlanView({ profile, portfolio, allHoldings, cache: saved
                 <Text size="sm" mt="xs">
                   Estimated gain on these stocks: {money(moved.gain)}
                   {moved.noCost > 0 && ` (no cost basis for ${moved.noCost})`}.
-                  {profile.account !== 'sheltered' &&
+                  {effective.account !== 'sheltered' &&
                     ' In a taxable account, selling at a gain can mean a tax bill. Check before acting.'}
                 </Text>
                 {(flagged('warning').length > 0 || flagged('watch').length > 0) && (

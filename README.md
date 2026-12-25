@@ -48,6 +48,11 @@ largely duplicate each other, and totals yearly fund fees. It costs one request 
 The Add money tab turns an amount into a list of purchases, using the mix from the Plan tab. It only buys, never
 sells, and can favor income. It uses saved prices; a fund without one costs 2 requests to look up.
 
+## Backups
+
+Data lives only in the browser. The app asks you to download a backup when you have none, or after you change
+holdings or your plan; "Not now" hides the request for a week.
+
 ## Deploy
 
 Every push to `main` runs the tests, builds and publishes to

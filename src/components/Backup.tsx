@@ -3,21 +3,19 @@ import { modals } from '@mantine/modals';
 import { IconDownload, IconRestore } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { loadCache, mergeCaches, readBackupCache, saveCache } from '../lib/market';
-import { download } from '../lib/download';
 import { parseData } from '../lib/storage';
 import type { AppData } from '../lib/types';
 
-export default function Backup({ data, onRestore }: { data: AppData; onRestore: (d: AppData) => void }) {
+interface Props {
+  /** When the last backup was downloaded. */
+  lastAt?: string;
+  onDownload: () => void;
+  onRestore: (d: AppData) => void;
+}
+
+export default function Backup({ lastAt, onDownload, onRestore }: Props) {
   const [message, setMessage] = useState('');
   const reset = useRef<() => void>(null);
-
-  function backUp() {
-    download(
-      `portfolio-backup-${new Date().toISOString().slice(0, 10)}.json`,
-      JSON.stringify({ ...data, market: loadCache() }, null, 2),
-      'application/json',
-    );
-  }
 
   async function restore(file: File | null) {
     if (!file) return;
@@ -51,8 +49,11 @@ export default function Backup({ data, onRestore }: { data: AppData; onRestore: 
         Your data lives only in this browser. Clearing site data erases it, so keep a backup.
         Backups include saved price, dividend and fund lookups, but not your API keys.
       </Text>
+      <Text size="sm" mb="sm">
+        {lastAt ? `Last backup: ${new Date(lastAt).toLocaleString()}.` : 'No backup yet from this browser.'}
+      </Text>
       <Group>
-        <Button variant="light" onClick={backUp} leftSection={<IconDownload size={16} />}>
+        <Button variant="light" onClick={onDownload} leftSection={<IconDownload size={16} />}>
           Download backup
         </Button>
         <FileButton onChange={restore} accept=".json,application/json" resetRef={reset}>

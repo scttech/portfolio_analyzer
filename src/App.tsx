@@ -3,6 +3,7 @@ import { modals } from '@mantine/modals';
 import { IconChartPie, IconCopy, IconDownload, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import Backup from './components/Backup';
+import BackupReminder from './components/BackupReminder';
 import Compare from './components/Compare';
 import CsvImport from './components/CsvImport';
 import Disclaimer from './components/Disclaimer';
@@ -15,6 +16,7 @@ import ThemeToggle from './components/ThemeToggle';
 import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './lib/portfolio';
 import type { Category } from './lib/categories';
 import { download } from './lib/download';
+import { backedUp, backupDue, downloadBackup, loadBackupRecord, saveBackupRecord, snoozed, type BackupRecord } from './lib/backupStatus';
 import { csvFilename, portfolioCsv } from './lib/exportCsv';
 import { applyPurchases, type Purchase } from './lib/newMoney';
 import { applyMarket, applyToPortfolios, loadCache, sizeToTarget } from './lib/market';
@@ -36,6 +38,17 @@ export default function App() {
   const [activeId, setActiveId] = useState(data.portfolios[0]?.id);
   const [tab, setTab] = useState<string | null>('portfolio');
   const [warning, setWarning] = useState(initial.warning);
+  const [backup, setBackup] = useState(loadBackupRecord);
+
+  function remember(record: BackupRecord) {
+    saveBackupRecord(record);
+    setBackup(record);
+  }
+
+  function backUp() {
+    downloadBackup(data);
+    remember(backedUp(data));
+  }
 
   useEffect(() => {
     const error = saveData(data);
@@ -162,6 +175,7 @@ export default function App() {
         </Group>
 
         <Disclaimer />
+        <BackupReminder due={backupDue(data, backup)} onDownload={backUp} onLater={() => remember(snoozed(backup))} />
         {warning && <Alert color="red">{warning}</Alert>}
 
         <Paper p="md">
@@ -348,8 +362,10 @@ export default function App() {
         </Tabs>
 
         <Backup
-          data={data}
+          lastAt={backup.at}
+          onDownload={backUp}
           onRestore={(d) => {
+            remember(backedUp(d)); // the file it came from is a backup of it
             setData(d);
             setActiveId(d.portfolios[0]?.id);
           }}

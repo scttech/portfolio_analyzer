@@ -32,6 +32,11 @@ A fund not looked up before costs up to 4 of the day's requests; fund details an
 The Dividends tab shows yearly dividends per share for up to ten years, adjusted for splits, and flags cuts.
 It costs one request per holding, plus one where payments jump enough that a split needs ruling out.
 
+## What you own and fees
+
+The What you own tab adds up the companies inside your funds with the stocks you hold directly, lists funds that
+largely duplicate each other, and totals yearly fund fees. It costs one request per fund, reused for 30 days.
+
 ## Deploy
 
 Every push to `main` runs the tests, builds and publishes to

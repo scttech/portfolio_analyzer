@@ -55,6 +55,8 @@ export function readDividends(json: Json): Payment[] {
   });
 }
 
+export const MAX_FUND_HOLDINGS = 1500;
+
 export interface FundProfile {
   /** Fractions, so 0.0018 is 0.18%. */
   expenseRatio?: number;
@@ -81,7 +83,9 @@ export function readProfile(json: Json): FundProfile | undefined {
       const weight = figure(h.weight);
       return h.symbol && h.symbol !== 'n/a' && weight ? [[h.symbol, weight, h.description ?? '']] : [];
     })
-    .sort((a, b) => b[1] - a[1]);
+    .sort((a, b) => b[1] - a[1])
+    // Very broad funds list thousands; the smallest would fill up browser storage.
+    .slice(0, MAX_FUND_HOLDINGS);
   const expenseRatio = figure(json.net_expense_ratio);
   if (expenseRatio === undefined && !sectors.length && !holdings.length) return undefined;
   const inception = typeof json.inception_date === 'string' ? json.inception_date : undefined;

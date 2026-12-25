@@ -46,11 +46,13 @@ export function loadCache(): MarketCache {
   }
 }
 
+/** False when the browser refuses, usually because its storage is full. */
 export function saveCache(cache: MarketCache) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+    return true;
   } catch {
-    /* values are still applied to the holdings */
+    return false; // values are still applied to the holdings
   }
 }
 

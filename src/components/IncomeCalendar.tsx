@@ -2,6 +2,7 @@ import { BarChart } from '@mantine/charts';
 import { Alert, NativeSelect, Paper, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
 import DataTable from './DataTable';
+import SignalNotice from './SignalNotice';
 import { money } from '../format';
 import { incomeCalendar } from '../lib/calendar';
 import type { MarketCache } from '../lib/market';
@@ -31,6 +32,11 @@ export default function IncomeCalendar({ holdings, cache }: { holdings: Holding[
           Portfolio tab to fetch them. Some may have no data.
         </Alert>
       )}
+      <SignalNotice
+        holdings={holdings}
+        cache={cache}
+        note="The calendar assumes last year's payments repeat, so treat theirs with caution."
+      />
       <Paper>
         <Title order={2} size="h3" mb="xs">
           Income calendar

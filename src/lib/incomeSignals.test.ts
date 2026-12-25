@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { incomeSignals } from './incomeSignals';
+import { flaggedIncome, incomeSignals } from './incomeSignals';
 import type { MarketCache } from './market';
 import type { Holding } from './types';
 
@@ -12,6 +12,16 @@ const paying = (amount: (year: number) => number) => ({
   payments: [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026].flatMap((y) =>
     ['03', '06', '09', '12'].map((m) => ({ exDate: `${y}-${m}-10`, amount: amount(y) })),
   ),
+});
+
+describe('flaggedIncome', () => {
+  it('names flagged holdings, including one that now pays nothing', () => {
+    const cache: MarketCache = { CUT: paying((y) => (y >= 2025 ? 0.25 : 0.5)), GOOD: paying(() => 0.5) };
+    expect(flaggedIncome([h('CUT', { annualDividend: 0 }), h('GOOD')], cache, now)).toEqual({
+      warning: { symbols: ['CUT'], income: 0 },
+      watch: { symbols: [], income: 0 },
+    });
+  });
 });
 
 describe('incomeSignals', () => {

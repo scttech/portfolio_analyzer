@@ -2,12 +2,14 @@ import { ActionIcon, Button, Group, NativeSelect, Paper, Table, Text, TextInput,
 import { IconArrowDown, IconArrowsSort, IconArrowUp, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { money, number } from '../format';
+import DividendFlag from './DividendFlag';
 import SymbolLink from './SymbolLink';
 import { cleanSymbol, isMoneyMarket } from '../lib/cash';
 import { CATEGORIES } from '../lib/categories';
 import { categoriesIn, filterHoldings, NO_FILTER, sortHoldings, type Sort, type SortKey } from '../lib/holdingsView';
 import { parseNumber, SYMBOL_PATTERN } from '../lib/csv';
-import { sizeToTarget } from '../lib/market';
+import { loadCache, sizeToTarget } from '../lib/market';
+import { safety } from '../lib/safety';
 import { newId } from '../lib/portfolio';
 import type { Holding } from '../lib/types';
 
@@ -75,6 +77,7 @@ export default function HoldingsTable({ holdings, onAdd, onChange, onRemove }: P
   const [error, setError] = useState('');
   const [filter, setFilter] = useState(NO_FILTER);
   const [sort, setSort] = useState<Sort>();
+  const cache = loadCache();
 
   const shown = sortHoldings(filterHoldings(holdings, filter), sort);
   const filtered = filter.text || filter.category || filter.missing;
@@ -189,6 +192,7 @@ export default function HoldingsTable({ holdings, onAdd, onChange, onRemove }: P
                 <Table.Tr key={h.id}>
                   <Table.Th scope="row" title={h.name}>
                     <SymbolLink symbol={h.symbol} />
+                    {!h.cash && <DividendFlag symbol={h.symbol} safety={safety(cache[h.symbol], h.price)} />}
                   </Table.Th>
                   {COLUMNS.map(([key, label]) => {
                     if (h.cash && (key === 'price' || key === 'costPerShare')) {

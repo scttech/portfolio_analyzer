@@ -3,6 +3,8 @@ import { Alert, Group, NumberInput, Paper, SimpleGrid, Stack, Switch, Table, Tex
 import { money } from '../format';
 import type { Holding } from '../lib/types';
 import OutcomeRange from './OutcomeRange';
+import SignalNotice from './SignalNotice';
+import { loadCache } from '../lib/market';
 import { project, readSettings, SCENARIOS, type ProjectionSettings, type YearPoint } from '../lib/projection';
 
 interface Props {
@@ -43,6 +45,11 @@ export default function Projections({ value, income, monthly, onMonthly, setting
 
   return (
     <Stack gap="lg">
+      <SignalNotice
+        holdings={holdings}
+        cache={loadCache()}
+        note="These projections assume today's income keeps being paid and grows."
+      />
       <Paper>
         <Title order={2} size="h3" mb="xs">
           Growth projection

@@ -35,6 +35,9 @@ A fund not looked up before costs up to 4 of the day's requests; fund details an
 
 Compare shows the signals for both funds, and how much of each portfolio's income has them.
 
+Holdings with signals are also marked on the Portfolio tab, and the Income calendar and Projections say how much of
+the income shown comes from them.
+
 ## Dividend growth and cuts
 
 The Dividends tab shows yearly dividends per share for up to ten years, adjusted for splits, and flags cuts.

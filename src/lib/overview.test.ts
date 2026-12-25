@@ -11,6 +11,31 @@ const profile = (expenseRatio: number, holdings: FundProfile['holdings']): FundP
 const status = (checks: { title: string; status: string }[]) => Object.fromEntries(checks.map((c) => [c.title, c.status]));
 
 describe('overview', () => {
+  it('reports dividend safety signals and what could not be judged', () => {
+    const paying = (amount: (year: number) => number, more = {}) => ({
+      longHistory: true,
+      adjusted: true,
+      dividendsFetchedAt: now.toISOString(),
+      payments: [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026].flatMap((y) =>
+        ['03', '06', '09', '12'].map((m) => ({ exDate: `${y}-${m}-10`, amount: amount(y) })),
+      ),
+      ...more,
+    });
+    const cache: MarketCache = {
+      SCHD: paying(() => 0.5),
+      VYM: paying((y) => (y >= 2025 ? 0.25 : 0.5)),
+      AAPL: paying(() => 0.5, { earnings: { eps: 2.5, dividend: 2 } }),
+      MSFT: paying(() => 0.5),
+    };
+    const check = (...symbols: string[]) =>
+      overview(symbols.map((s) => h(s)), {}, cache, now).checks.find((c) => c.title === 'Dividend safety')!;
+
+    expect(check('SCHD')).toMatchObject({ status: 'ok', detail: 'No warning signs found.' });
+    expect(check('VYM', 'AAPL', 'SCHD')).toMatchObject({ status: 'attention', detail: 'Warning signs: VYM. Worth a look: AAPL.' });
+    expect(check('MSFT')).toMatchObject({ status: 'unknown', detail: expect.stringContaining('Payout ratios not fetched for 1 stock.') });
+    expect(check('SCHD', 'NEW').detail).toContain('Only 1 of 2 holdings');
+  });
+
   it('judges swings against the market, more strictly when you are cautious', () => {
     const weeks = (size: number) => {
       let close = 100;
@@ -41,7 +66,7 @@ describe('overview', () => {
   it('does not call unchecked data fine', () => {
     const { checks, fees } = overview([h('VTI'), h('SCHD')], {}, {}, now);
     expect(status(checks)).toEqual({
-      'Dividend cuts': 'unknown',
+      'Dividend safety': 'unknown',
       'Target mix': 'unknown',
       'Overall risk': 'unknown',
       'One company': 'unknown',

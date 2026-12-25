@@ -1,6 +1,8 @@
 import { currentMix, ownMix, targetMix, type Profile } from './allocation';
 import { CATEGORIES, CATEGORY_KEYS } from './categories';
-import { dividendRecord, verdict } from './dividendGrowth';
+import { dividendRecord } from './dividendGrowth';
+import { isStock } from './funds';
+import { safety } from './safety';
 import { duplicates, exposure, fees, positions } from './lookThrough';
 import type { MarketCache } from './market';
 import { summarize } from './portfolio';
@@ -42,20 +44,38 @@ const nothingFound = (checked: number, of: number, what: string, fine: string): 
     ? { status: 'ok', detail: fine }
     : { status: 'unknown', detail: checked ? `${fine} Only ${checked} of ${of} ${what} checked.` : `No ${what} checked yet.` };
 
+/** The safety signals from the Dividends tab, warnings first. */
 function dividendCheck(holdings: Holding[], cache: MarketCache, now: Date): Check | undefined {
-  const symbols = [...new Set(holdings.filter((h) => !h.cash).map((h) => h.symbol))];
-  if (!symbols.length) return undefined;
-  const records = symbols.flatMap((symbol) => {
-    const record = dividendRecord(cache[symbol], now);
-    return record ? [{ symbol, verdict: verdict(record) }] : [];
-  });
-  const falling = records.filter((r) => r.verdict === 'falling').map((r) => r.symbol);
+  const bySymbol = new Map(holdings.filter((h) => !h.cash).map((h) => [h.symbol, h]));
+  if (!bySymbol.size) return undefined;
+
+  const warnings: string[] = [];
+  const watch: string[] = [];
+  let judged = 0;
+  let noPayout = 0;
+  for (const [symbol, h] of bySymbol) {
+    const entry = cache[symbol];
+    const result = safety(entry, h.price, now);
+    if (result?.level === 'warning') warnings.push(symbol);
+    if (result?.level === 'watch') watch.push(symbol);
+    // Having no dividend to judge counts as looked at; a short history does not.
+    if (result ? result.level !== 'unknown' : dividendRecord(entry, now)) judged++;
+    if (isStock(h) && h.annualDividend !== 0 && entry?.earnings === undefined) noPayout++;
+  }
+
+  const found = [
+    warnings.length ? `Warning signs: ${list(warnings)}.` : '',
+    watch.length ? `Worth a look: ${list(watch)}.` : '',
+  ].filter(Boolean);
+  const gaps = [
+    judged < bySymbol.size ? `Only ${judged} of ${bySymbol.size} holdings have enough history to judge.` : '',
+    noPayout ? `Payout ratios not fetched for ${noPayout} ${noPayout === 1 ? 'stock' : 'stocks'}.` : '',
+  ].filter(Boolean);
   return {
-    title: 'Dividend cuts',
+    title: 'Dividend safety',
     tab: 'dividends',
-    ...(falling.length
-      ? { status: 'attention', detail: `Recently cut or stopped: ${list(falling)}.` }
-      : nothingFound(records.length, symbols.length, 'holdings', 'No recent cuts found.')),
+    status: found.length ? 'attention' : gaps.length ? 'unknown' : 'ok',
+    detail: [...(found.length ? found : ['No warning signs found.']), ...gaps].join(' '),
   };
 }
 

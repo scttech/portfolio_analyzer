@@ -17,13 +17,17 @@ export function known(symbol: string, holdings: Holding[], cache: MarketCache) {
   return { price: price ?? (symbol === 'SPAXX' ? 1 : undefined), yieldPct };
 }
 
-/** Funds to choose from in a category: yours first, largest first, then examples. */
+/**
+ * What can be bought in a category: your funds first, largest first, then
+ * examples, then your own stocks. Stocks come last so none is picked for you.
+ */
 export function candidates(category: Category, holdings: Holding[], provider: 'any' | 'fidelity' = 'any') {
-  const owned = holdings
-    .filter((h) => categoryOf(h) === category && !isStock(h) && h.price !== undefined)
-    .sort((a, b) => b.shares * b.price! - a.shares * a.price!)
-    .map((h) => h.symbol);
-  return { owned: [...new Set(owned)], all: [...new Set([...owned, ...examplesFor(category, provider)])] };
+  const mine = holdings
+    .filter((h) => categoryOf(h) === category && h.price !== undefined)
+    .sort((a, b) => b.shares * b.price! - a.shares * a.price!);
+  const owned = [...new Set(mine.filter((h) => !isStock(h)).map((h) => h.symbol))];
+  const stocks = [...new Set(mine.filter(isStock).map((h) => h.symbol))];
+  return { owned, stocks, all: [...new Set([...owned, ...examplesFor(category, provider), ...stocks])] };
 }
 
 export interface Fund {

@@ -2,14 +2,17 @@ import { Alert, Button, Checkbox, Group, NativeSelect, NumberInput, Paper, Radio
 import { useState } from 'react';
 import { money, number } from '../format';
 import DataTable from './DataTable';
+import DividendCheck from './DividendCheck';
 import SymbolLink from './SymbolLink';
 import { LimitError } from '../lib/alphaVantage';
 import { currentMix, ownMix, targetMix, type Profile } from '../lib/allocation';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
-import { updateFromMassive } from '../lib/massive';
+import { afterMassive, updateFromMassive } from '../lib/massive';
 import { CATEGORIES, CATEGORY_KEYS, type Category } from '../lib/categories';
-import { dividendRecord, verdict } from '../lib/dividendGrowth';
-import { countRequests, loadCache, mergeCaches, refresh, saveCache } from '../lib/market';
+import { dividendSteps, lookupDividends } from '../lib/dividendLookup';
+import { countRequests, loadCache, mergeCaches, refresh, saveCache, type MarketCache } from '../lib/market';
+import { lookupEarnings, needsEarnings } from '../lib/payout';
+import { safety } from '../lib/safety';
 import { candidates, known, purchases, type Aim, type Fund, type Purchase } from '../lib/newMoney';
 import { summarize } from '../lib/portfolio';
 import type { Holding } from '../lib/types';
@@ -65,35 +68,53 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
   const share = (value: number, total: number) => `${total ? Math.round((value / total) * 100) : 0}%`;
   const afterValue = (k: Category) =>
     current.values[k] + list.filter((p) => p.category === k).reduce((s, p) => s + p.amount, 0);
-  const falling = list.filter((p) => {
-    const record = dividendRecord(cache[p.symbol]);
-    return record && verdict(record) === 'falling';
-  });
+  const isMine = (symbol: string) => CATEGORY_KEYS.some((k) => options[k].stocks.includes(symbol));
+  const warned = list.filter((p) => safety(cache[p.symbol], p.price)?.level === 'warning');
   const unpriced = list.filter((p) => !p.price);
+  // Cash has no dividend record to check, and only a company has a payout ratio.
+  const buying = list.filter((p) => p.category !== 'cash');
+  const noHistory = buying.map((p) => p.symbol).filter((s) => dividendSteps(cache[s]) > 0);
+  const noPayout = buying.map((p) => p.symbol).filter((s) => isMine(s) && needsEarnings(cache[s]));
 
   const jobs = unpriced.map((p) => ({ symbol: p.symbol, needPrice: true, needDividends: true }));
   const { key } = loadApiKey();
   const { remaining } = usage();
   const massive = loadMassiveKey().key;
+  // What Alpha Vantage is still needed for.
+  const estimate = afterMassive(cache, noHistory);
+  const requests =
+    (massive ? 0 : countRequests(jobs)) +
+    noHistory.filter((s) => massive || !unpriced.some((p) => p.symbol === s)).reduce((n, s) => n + dividendSteps(estimate[s]), 0) +
+    noPayout.length;
+  const incomplete = unpriced.length > 0 || noHistory.length > 0 || noPayout.length > 0;
 
-  async function fetchPrices() {
+  async function fetchDetails() {
     setBusy(true);
+    const keep = (next: MarketCache) => {
+      const merged = mergeCaches(loadCache(), next);
+      saveCache(merged);
+      setCache(merged);
+    };
+    const limits = () => ({ maxRequests: usage().remaining, onRequest: recordRequest });
     try {
-      await updateFromMassive(unpriced.map((p) => p.symbol), setCache);
+      await updateFromMassive([...new Set([...unpriced.map((p) => p.symbol), ...noHistory])], setCache);
       // Only what Massive did not have is left for Alpha Vantage.
-      const saved = loadCache();
-      const { unknown } = await refresh(
-        key ? jobs.filter((j) => saved[j.symbol]?.price === undefined) : [],
-        key,
-        loadCache(),
-        (next) => {
-          const merged = mergeCaches(loadCache(), next);
-          saveCache(merged);
-          setCache(merged);
-        },
-        { maxRequests: usage().remaining, onRequest: recordRequest },
+      let unknown: string[] = [];
+      if (key) {
+        const saved = loadCache();
+        ({ unknown } = await refresh(jobs.filter((j) => saved[j.symbol]?.price === undefined), key, saved, keep, limits()));
+        // An unknown symbol would only waste more requests.
+        const found = (s: string) => !unknown.includes(s);
+        await lookupDividends(noHistory.filter(found), key, loadCache(), keep, limits());
+        await lookupEarnings(noPayout.filter(found), key, loadCache(), keep, limits());
+      }
+      setMessage(
+        unknown.length
+          ? `No price found for: ${unknown.join(', ')}.`
+          : key && usage().remaining === 0
+            ? "Today's Alpha Vantage requests are used up. Run it again tomorrow for the rest."
+            : '',
       );
-      setMessage(unknown.length ? `No price found for: ${unknown.join(', ')}.` : '');
     } catch (e) {
       if (e instanceof LimitError) markExhausted();
       setMessage(`Stopped: ${(e as Error).message} Anything already fetched has been kept.`);
@@ -148,16 +169,21 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
           <DataTable
             rows={list}
             rowKey={(p) => p.category}
+            minWidth={620}
             columns={[
               {
-                label: 'Fund',
+                label: 'Buy',
                 value: (p) => p.symbol,
                 cell: (p) => (
                   <>
                     <SymbolLink symbol={p.symbol} />
                     <Text size="xs" c="dimmed">
                       {CATEGORIES[p.category]}
-                      {options[p.category].owned.includes(p.symbol) ? ', you own it' : ''}
+                      {options[p.category].owned.includes(p.symbol)
+                        ? ', you own it'
+                        : isMine(p.symbol)
+                          ? ', your stock'
+                          : ''}
                     </Text>
                   </>
                 ),
@@ -193,6 +219,14 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
                   </>
                 ),
               },
+              {
+                label: 'Dividend check',
+                width: 240,
+                // Most concerns first when sorted.
+                value: (p) => safety(cache[p.symbol], p.price)?.concerns.length,
+                cell: (p) =>
+                  p.category === 'cash' ? '—' : <DividendCheck entry={cache[p.symbol]} price={p.price} stock={isMine(p.symbol)} />,
+              },
             ]}
           />
 
@@ -204,19 +238,22 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
               : ''}
           </Text>
           {leftover >= 0.01 && <Text size="sm">{money(leftover)} is left over.</Text>}
-          {unpriced.length > 0 && (
+          {incomplete && (
             <Group mt="sm">
               {(key || massive) && (
-                <Button variant="default" onClick={fetchPrices} loading={busy} disabled={!massive && remaining === 0}>
-                  Get prices and yields
+                <Button variant="default" onClick={fetchDetails} loading={busy} disabled={!massive && remaining === 0}>
+                  Get missing details
                 </Button>
               )}
               <Text size="sm">
-                No saved price for {unpriced.map((p) => p.symbol).join(', ')}, so shares are not shown.{' '}
-                {massive
-                  ? ''
-                  : key
-                    ? `${countRequests(jobs)} requests; ${remaining} left today.`
+                {unpriced.length > 0 &&
+                  `No saved price for ${unpriced.map((p) => p.symbol).join(', ')}, so shares are not shown. `}
+                {noHistory.length > 0 && `No dividend history for ${noHistory.join(', ')}. `}
+                {noPayout.length > 0 && `No payout ratio for ${noPayout.join(', ')}. `}
+                {key
+                  ? requests > 0 && `About ${requests} Alpha Vantage ${requests === 1 ? 'request' : 'requests'}; ${remaining} left today.`
+                  : massive
+                    ? noPayout.length > 0 && 'Payout ratios need an Alpha Vantage key.'
                     : 'Save an API key on the Portfolio tab to look them up.'}
               </Text>
             </Group>
@@ -224,11 +261,16 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
           <Text role="status" size="sm">
             {message}
           </Text>
-          {falling.length > 0 && (
+          {warned.length > 0 && (
             <Alert color="red" mt="sm">
-              Dividends were recently cut for {falling.map((p) => p.symbol).join(', ')}. Check the Dividends tab first.
+              There are dividend warning signs for {warned.map((p) => p.symbol).join(', ')}. Read the reasons above before
+              buying.
             </Alert>
           )}
+          <Text size="xs" c="dimmed" mt="sm">
+            The dividend check looks at past payments, prices and payout ratios. It does not change how the money is split,
+            and no signal does not mean a dividend is safe.
+          </Text>
           <Group mt="md">
             <Button onClick={() => onCreate(list)}>Create potential portfolio</Button>
             <Text size="sm">Your holdings plus these purchases. You can then download it as a CSV.</Text>
@@ -266,10 +308,11 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
 
       <Paper>
         <Title order={3} size="h4" mb="xs">
-          Which fund for each category
+          What to buy in each category
         </Title>
         <Text size="sm" c="dimmed" mb="sm">
-          Starts with the largest fund you already own in each. Examples are not recommendations.
+          Starts with the largest fund you already own in each. Your own stocks are listed last, once you give them a
+          category on the Plan tab; none is chosen for you. Examples are not recommendations.
         </Text>
         <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }}>
           {CATEGORY_KEYS.map((k) => (
@@ -277,7 +320,7 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
               key={k}
               label={CATEGORIES[k]}
               value={funds[k].symbol}
-              data={options[k].all}
+              data={options[k].all.map((s) => ({ value: s, label: options[k].stocks.includes(s) ? `${s} (your stock)` : s }))}
               onChange={(e) => {
                 const symbol = e.currentTarget.value;
                 setChosen((c) => ({ ...c, [k]: symbol }));

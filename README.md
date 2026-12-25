@@ -58,6 +58,9 @@ add to 100). Whichever is chosen drives the plan, the Add money tab and the drif
 The Add money tab turns an amount into a list of purchases, using the mix from the Plan tab. It only buys, never
 sells, and can favor income. It uses saved prices; a fund without one costs 2 requests to look up.
 
+Each purchase shows its dividend safety signals, and a payout ratio if it is a stock. It buys funds unless you pick
+one of your own stocks, which are listed once they have a category.
+
 ## Overview
 
 The first tab lists dividend safety signals (from the Dividends tab, recent cuts included), drift from your target mix, overall risk, concentration, duplicate funds, fees and

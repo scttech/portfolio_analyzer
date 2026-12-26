@@ -182,9 +182,9 @@ describe("every view", () => {
   it("opens", async () => {
     const { user } = await open("Holdings", "Portfolio");
     const views: [string, string[]][] = [
-      ["Holdings", ["What you own", "Data"]],
+      ["Holdings", ["Gain and loss", "What you own", "Data"]],
       ["Planning", ["Yield what-if", "Projections"]],
-      ["Analysis", ["Income calendar", "Income history", "Dividends", "Risk", "Compare"]],
+      ["Analysis", ["Income calendar", "Income history", "Income sources", "Dividends", "Risk", "Compare"]],
     ];
     for (const [group, tabs] of views) {
       await user.click(screen.getByRole("radio", { name: group }));

@@ -2,7 +2,7 @@ import { BarChart } from '@mantine/charts';
 import { ActionIcon, Alert, Paper, Stack, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { IconTrash } from '@tabler/icons-react';
-import { money } from '../format';
+import { money, signed } from '../format';
 import { monthOf, monthRows } from '../lib/history';
 import { loadCache } from '../lib/market';
 import type { Portfolio } from '../lib/types';
@@ -18,8 +18,6 @@ interface Props {
 
 const label = (month: string) =>
   new Date(`${month}-01T00:00:00Z`).toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-/** With its sign, and no "-$0.00" from rounding. */
-const signed = (n: number) => (Math.abs(n) < 0.005 ? money(0) : `${n > 0 ? '+' : ''}${money(n)}`);
 
 export default function IncomeHistory({ accounts, today, onRemove }: Props) {
   const rows = monthRows(accounts.map((p) => p.history ?? []), loadCache());

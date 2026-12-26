@@ -1,6 +1,7 @@
 import { percent } from '../format';
 import { currentMix, ownMix, targetMix, type Profile } from './allocation';
 import { CATEGORIES, CATEGORY_KEYS } from './categories';
+import { concentration } from './concentration';
 import { dividendRecord } from './dividendGrowth';
 import { isStock } from './funds';
 import { safety } from './safety';
@@ -16,6 +17,8 @@ export const LIMITS = {
   overlap: 0.6,
   expenseRatio: 0.005,
   oneCompany: 0.1,
+  /** Share of dividend income from a single stock. */
+  oneStockIncome: 0.2,
   /** Yearly swing as a multiple of the whole market's. */
   swing: 1,
   /** The same, when your answers call for caution. */
@@ -32,7 +35,7 @@ export interface Check {
   status: Status;
   detail: string;
   /** Tab with the full picture. */
-  tab: 'dividends' | 'exposure' | 'risk' | 'add' | 'plan' | 'portfolio';
+  tab: 'dividends' | 'exposure' | 'risk' | 'add' | 'plan' | 'portfolio' | 'sources';
 }
 
 const whole = (n: number) => percent(n, 0);
@@ -77,6 +80,26 @@ function dividendCheck(holdings: Holding[], cache: MarketCache, now: Date): Chec
     tab: 'dividends',
     status: found.length ? 'attention' : gaps.length ? 'unknown' : 'ok',
     detail: [...(found.length ? found : ['No warning signs found.']), ...gaps].join(' '),
+  };
+}
+
+/** Stocks only: a fund's payout already comes from many companies. */
+function incomeCheck(holdings: Holding[]): Check | undefined {
+  const { sources, unknown } = concentration(holdings);
+  if (!sources.length) return undefined;
+  const base = { title: 'Income concentration', tab: 'sources' } as const;
+  const heavy = sources.filter((s) => !s.holding.cash && isStock(s.holding) && s.share >= LIMITS.oneStockIncome);
+  const gap = unknown.length
+    ? ` ${unknown.length} ${unknown.length === 1 ? 'holding has' : 'holdings have'} no dividend figure.`
+    : '';
+  if (heavy.length) {
+    const words = heavy.map((s) => `${s.symbol} (${whole(s.share)})`);
+    return { ...base, status: 'attention', detail: `Much of your dividend income rests on one stock: ${list(words)}.${gap}` };
+  }
+  return {
+    ...base,
+    status: unknown.length ? 'unknown' : 'ok',
+    detail: `No single stock provides ${whole(LIMITS.oneStockIncome)} or more of your dividend income.${gap}`,
   };
 }
 
@@ -149,6 +172,8 @@ export function overview(holdings: Holding[], profile: Profile, cache: MarketCac
   }
   const dividends = dividendCheck(holdings, cache, now);
   if (dividends) checks.push(dividends);
+  const income = incomeCheck(holdings);
+  if (income) checks.push(income);
   if (holdings.length) checks.push(mixCheck(holdings, profile));
   const risk = riskCheck(holdings, profile, cache);
   if (risk) checks.push(risk);

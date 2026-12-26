@@ -9,6 +9,8 @@ import Compare from './components/Compare';
 import CsvImport from './components/CsvImport';
 import DataStatus from './components/DataStatus';
 import Disclaimer from './components/Disclaimer';
+import Gains from './components/Gains';
+import IncomeSources from './components/IncomeSources';
 import ErrorBoundary from './components/ErrorBoundary';
 import HoldingsTable from './components/HoldingsTable';
 import MarketData from './components/MarketData';
@@ -419,6 +421,12 @@ export default function App() {
                 />
               )}
             </Suspense>
+          </View>
+          <View retryOn={retryOn} value="gains">
+            {tab === 'gains' && active && <Gains key={active.id} holdings={active.holdings} />}
+          </View>
+          <View retryOn={retryOn} value="sources">
+            {tab === 'sources' && active && <IncomeSources key={active.id} holdings={active.holdings} />}
           </View>
           <View retryOn={retryOn} value="exposure">
             <Suspense fallback={<Text>Loading…</Text>}>

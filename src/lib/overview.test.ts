@@ -67,6 +67,7 @@ describe('overview', () => {
     const { checks, fees } = overview([h('VTI'), h('SCHD')], {}, {}, now);
     expect(status(checks)).toEqual({
       'Dividend safety': 'unknown',
+      'Income concentration': 'ok',
       'Target mix': 'unknown',
       'Overall risk': 'unknown',
       'One company': 'unknown',
@@ -99,5 +100,25 @@ describe('overview', () => {
     const mix = overview([h('VTI')], answers, {}, now).checks.find((c) => c.title === 'Target mix')!;
     expect(mix.status).toBe('attention');
     expect(mix.detail).toContain('US stocks');
+  });
+});
+
+describe('income concentration check', () => {
+  const stock = (symbol: string, dividend?: number) => ({ id: symbol, symbol, shares: 1, price: 10, annualDividend: dividend, stock: true });
+  const find = (holdings: Parameters<typeof overview>[0]) =>
+    overview(holdings, {}, {}).checks.find((c) => c.title === 'Income concentration');
+
+  it('warns when one stock provides much of the income', () => {
+    const check = find([stock('BIG', 3), stock('SMALL', 1), { ...stock('FUND', 6), stock: false }]);
+    expect(check).toMatchObject({ status: 'attention', tab: 'sources' });
+    // BIG is 30% and SMALL 10%; the fund's 60% does not count.
+    expect(check!.detail).toBe('Much of your dividend income rests on one stock: BIG (30%).');
+  });
+
+  it('is content with spread income, unsure with gaps, and silent without income', () => {
+    const spread = ['A', 'B', 'C', 'D', 'E', 'F'].map((s) => stock(s, 1));
+    expect(find(spread)).toMatchObject({ status: 'ok' });
+    expect(find([...spread, stock('G')])).toMatchObject({ status: 'unknown', detail: expect.stringContaining('1 holding has no') });
+    expect(find([stock('Z', 0)])).toBeUndefined();
   });
 });

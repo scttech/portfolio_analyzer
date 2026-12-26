@@ -21,6 +21,7 @@ const STATUS: Record<Status, { label: string; color: string }> = {
 };
 const TABS: Record<Check['tab'], string> = {
   dividends: 'Dividends',
+  sources: 'Income sources',
   exposure: 'What you own',
   risk: 'Risk',
   add: 'Add money',

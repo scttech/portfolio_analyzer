@@ -7,6 +7,7 @@ export const GROUPS: Group[] = [
     name: 'Holdings',
     tabs: [
       ['portfolio', 'Portfolio'],
+      ['gains', 'Gain and loss'],
       ['exposure', 'What you own'],
       ['data', 'Data'],
     ],
@@ -25,6 +26,7 @@ export const GROUPS: Group[] = [
     tabs: [
       ['calendar', 'Income calendar'],
       ['history', 'Income history'],
+      ['sources', 'Income sources'],
       ['dividends', 'Dividends'],
       ['risk', 'Risk'],
       ['compare', 'Compare'],

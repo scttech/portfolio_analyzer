@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // What the app does with its saved portfolios.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEY } from './lib/storage';
 import type { AppData } from './lib/types';
-import { holding, saveCacheFixture, show } from './test/render';
+import { catchDownloads, chooseFile, holding, pageText, saveCacheFixture, show } from './test/render';
 
 const data: AppData = {
   version: 1,
@@ -17,8 +17,8 @@ const data: AppData = {
 const saved = (): AppData => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
 const added = () => saved().portfolios[2];
 
-async function open(group: string, tab: string) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+async function open(group: string, tab: string, start: AppData | string = data) {
+  localStorage.setItem(STORAGE_KEY, typeof start === 'string' ? start : JSON.stringify(start));
   saveCacheFixture({ VTI: { price: 310, priceAsOf: '2099-01-01', priceFetchedAt: '2099-01-01' } });
   // The app reads storage as it loads, so load it afresh.
   vi.resetModules();
@@ -78,5 +78,124 @@ describe('the app', () => {
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(saved().portfolios).toHaveLength(2));
+  });
+});
+
+describe("the portfolio view", () => {
+  const holdingsOf = (i = 0) => saved().portfolios[i].holdings.map((h) => h.symbol);
+  const choose = (id: string) => fireEvent.change(screen.getByRole("combobox", { name: "Portfolio" }), { target: { value: id } });
+  const two: AppData = {
+    version: 1,
+    portfolios: [data.portfolios[0], { ...data.portfolios[1], kind: "current" }],
+  };
+
+  it("adds, edits and removes holdings", async () => {
+    const { user } = await open("Holdings", "Portfolio");
+    await user.type(screen.getByRole("textbox", { name: "Symbol" }), "SCHD");
+    await user.type(screen.getByRole("textbox", { name: "Shares (dollars for cash)" }), "4{Enter}");
+    expect(holdingsOf()).toEqual(["VTI", "KO", "SCHD"]);
+    const price = screen.getByRole("textbox", { name: "Price for SCHD" });
+    fireEvent.change(price, { target: { value: "25" } });
+    fireEvent.blur(price);
+    expect(saved().portfolios[0].holdings[2].price).toBe(25);
+    await user.click(screen.getByRole("button", { name: "Remove SCHD" }));
+    expect(holdingsOf()).toEqual(["VTI", "KO"]);
+  });
+
+  it("imports a file into the open portfolio, with saved prices", async () => {
+    const { user } = await open("Holdings", "Portfolio");
+    await chooseFile(user, "p.csv", "Symbol,Quantity\nVTI,7\n");
+    await user.click(await screen.findByRole("button", { name: "Replace holdings" }));
+    expect(saved().portfolios[0].holdings).toMatchObject([{ symbol: "VTI", shares: 7, price: 310 }]);
+    expect(holdingsOf(1)).toEqual(["KO"]);
+  });
+
+  it("changes the account type, name and set of portfolios", async () => {
+    const { user } = await open("Holdings", "Portfolio");
+    fireEvent.change(screen.getByRole("combobox", { name: "Account type" }), { target: { value: "roth" } });
+    expect(saved().portfolios[0].account).toBe("roth");
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    const name = within(await screen.findByRole("dialog")).getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Renamed{Enter}");
+    await waitFor(() => expect(saved().portfolios[0].name).toBe("Renamed"));
+    await user.click(screen.getByRole("button", { name: "New current portfolio" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(added()).toMatchObject({ name: "My account", kind: "current", holdings: [] }));
+    await user.click(screen.getByRole("button", { name: "New potential portfolio" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saved().portfolios).toHaveLength(4));
+  });
+
+  it("shows all accounts together, read only, and opens one from there", async () => {
+    const { user } = await open("Holdings", "Portfolio", two);
+    choose("all-accounts");
+    expect(screen.getByRole("heading", { name: "Holdings in all accounts" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add holding" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Other" }));
+    expect(screen.getByRole("button", { name: "Add holding" })).toBeTruthy();
+  });
+
+  it("downloads a potential portfolio and a backup", async () => {
+    const { user } = await open("Holdings", "Portfolio");
+    const files = catchDownloads();
+    choose("b");
+    await user.click(screen.getByRole("button", { name: "Download CSV" }));
+    await user.click(screen.getByRole("button", { name: "Download backup" }));
+    expect(files.map((f) => f.name.split("-")[0])).toEqual(["other", "portfolio"]);
+    expect(pageText()).toContain("Last backup: ");
+  });
+
+  it("reminds you to back up until you do, or put it off", async () => {
+    const { user } = await open("Holdings", "Portfolio");
+    await user.click(screen.getByRole("button", { name: "Not now" }));
+    expect(screen.queryByText("You have no backup yet")).toBeNull();
+    localStorage.removeItem("portfolio-analyzer:backup");
+  });
+
+  it("restores a backup", async () => {
+    const { user } = await open("Holdings", "Portfolio");
+    const other: AppData = { version: 1, portfolios: [{ ...data.portfolios[1], name: "From file" }] };
+    await chooseFile(user, "b.json", JSON.stringify(other), 1);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Restore" }));
+    await waitFor(() => expect(saved().portfolios.map((p) => p.name)).toEqual(["From file"]));
+    expect(screen.queryByText("You have no backup yet")).toBeNull();
+  });
+
+  it("takes up changes saved by another tab", async () => {
+    await open("Holdings", "Portfolio");
+    const other: AppData = { version: 1, portfolios: [{ ...data.portfolios[0], name: "Elsewhere" }] };
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY, newValue: JSON.stringify(other) })));
+    expect(screen.getByRole("combobox", { name: "Portfolio" }).textContent).toContain("Elsewhere");
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY, newValue: "junk" })));
+    expect(screen.getByRole("combobox", { name: "Portfolio" }).textContent).toContain("Elsewhere");
+  });
+
+  it("warns about saved data it cannot read", async () => {
+    await open("Holdings", "Portfolio", "{broken");
+    expect(pageText()).toContain("Saved data could not be read.");
+  });
+});
+
+describe("every view", () => {
+  it("opens", async () => {
+    const { user } = await open("Holdings", "Portfolio");
+    const views: [string, string[]][] = [
+      ["Holdings", ["What you own", "Data"]],
+      ["Planning", ["Yield what-if", "Projections"]],
+      ["Analysis", ["Income calendar", "Dividends", "Risk", "Compare"]],
+    ];
+    for (const [group, tabs] of views) {
+      await user.click(screen.getByRole("radio", { name: group }));
+      for (const tab of tabs) {
+        await user.click(screen.getByRole("tab", { name: tab }));
+        const panel = screen.getByRole("tabpanel", { name: tab });
+        await waitFor(() => expect(within(panel).queryByText("Loading…")).toBeNull(), { timeout: 10_000 });
+        expect(panel.textContent).not.toBe("");
+      }
+    }
+    await user.click(screen.getByRole("radio", { name: "Overview" }));
+    expect(screen.getByRole("tabpanel").textContent).not.toBe("");
   });
 });

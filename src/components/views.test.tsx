@@ -19,7 +19,6 @@ const weeks = (step: number) =>
 const cache: MarketCache = {
   VTI: { weeks: weeks(0.5), profile: { expenseRatio: 0.0003, sectors: [['ENERGY', 1]], holdings: [['XOM', 0.25, 'EXXON']] } },
   KO: { weeks: weeks(0.2), earnings: { sector: 'CONSUMER DEFENSIVE' } },
-  SPY: { weeks: weeks(0.4) },
   SCHD: { price: 50, payments: [{ exDate: daysAgo(30), amount: 2 }], adjusted: true },
 };
 

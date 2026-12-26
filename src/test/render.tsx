@@ -38,3 +38,30 @@ export const useKeys = ({ alpha = false, massive = false }) => {
 export const requestsMade = () => (JSON.parse(localStorage.getItem('portfolio-analyzer:requests') ?? '[]') as number[]).length;
 /** The text of the whole page, for figures split across elements. */
 export const pageText = () => document.body.textContent ?? '';
+
+/** Picks a file in the nth file button on the page, as the browser's file dialog would. */
+export async function chooseFile(user: ReturnType<typeof show>['user'], name: string, content: string, nth = 0) {
+  const input = document.querySelectorAll<HTMLInputElement>('input[type="file"]')[nth];
+  await user.upload(input, new File([content], name, { type: name.endsWith('.json') ? 'application/json' : 'text/csv' }));
+}
+
+/** Catches files the app offers for download instead of saving them. */
+export function catchDownloads() {
+  const files: { name: string; blob: Blob }[] = [];
+  let pending: Blob;
+  URL.createObjectURL = (blob) => {
+    pending = blob as Blob;
+    return 'blob:test';
+  };
+  URL.revokeObjectURL = () => {};
+  HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+    files.push({ name: this.download, blob: pending });
+  };
+  return files;
+}
+export const readBlob = (blob: Blob) =>
+  new Promise<string>((done) => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result as string);
+    reader.readAsText(blob);
+  });

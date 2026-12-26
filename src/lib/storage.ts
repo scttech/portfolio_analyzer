@@ -1,11 +1,11 @@
 import { isAccountType } from './accounts';
 import { CATEGORY_KEYS } from './categories';
 import { newPortfolio } from './portfolio';
-import type { AppData, Holding, Portfolio } from './types';
+import type { AppData, Holding, Portfolio, Snapshot } from './types';
 
 // Prefixed because every project site under one github.io account shares local storage.
 export const STORAGE_KEY = 'portfolio-analyzer:data';
-const CORRUPT_KEY = 'portfolio-analyzer:unreadable';
+export const CORRUPT_KEY = 'portfolio-analyzer:unreadable';
 
 export const emptyData = (): AppData => ({ version: 1, portfolios: [newPortfolio('My portfolio', 'current')] });
 
@@ -50,6 +50,21 @@ function isPortfolio(v: unknown): v is Portfolio {
   );
 }
 
+const isSnapshot = (v: unknown): v is Snapshot =>
+  isObject(v) &&
+  typeof v.date === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(v.date) &&
+  typeof v.value === 'number' &&
+  optionalNumber(v.unpriced) &&
+  Array.isArray(v.holdings) &&
+  v.holdings.every(
+    (h) => Array.isArray(h) && typeof h[0] === 'string' && typeof h[1] === 'number' && (h[2] === null || typeof h[2] === 'number'),
+  );
+
+/** Damaged history is dropped rather than costing you the holdings. */
+const withHistory = (p: Portfolio): Portfolio =>
+  p.history === undefined ? p : { ...p, history: Array.isArray(p.history) ? p.history.filter(isSnapshot) : undefined };
+
 /** Throws with a readable message if the text is not a valid backup. */
 export function parseData(text: string): AppData {
   let raw: unknown;
@@ -62,7 +77,7 @@ export function parseData(text: string): AppData {
     throw new Error('This is not a Portfolio Analyzer backup, or it is damaged.');
   }
   const profile = isObject(raw.profile) ? (raw.profile as AppData['profile']) : undefined;
-  return { version: 1, portfolios: raw.portfolios, profile };
+  return { version: 1, portfolios: raw.portfolios.map(withHistory), profile };
 }
 
 export function loadData(): { data: AppData; warning?: string } {

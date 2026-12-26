@@ -1,7 +1,7 @@
 import { Alert, Button, Container, Group, NativeSelect, Paper, SegmentedControl, Stack, Tabs, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { IconChartPie, IconCopy, IconDownload, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AllHoldings, ByAccount } from './components/AllAccounts';
 import Backup from './components/Backup';
 import BackupReminder from './components/BackupReminder';
@@ -9,6 +9,7 @@ import Compare from './components/Compare';
 import CsvImport from './components/CsvImport';
 import DataStatus from './components/DataStatus';
 import Disclaimer from './components/Disclaimer';
+import ErrorBoundary from './components/ErrorBoundary';
 import HoldingsTable from './components/HoldingsTable';
 import MarketData from './components/MarketData';
 import Overview from './components/Overview';
@@ -18,6 +19,7 @@ import Summary from './components/Summary';
 import ThemeToggle from './components/ThemeToggle';
 import YieldWhatIf from './components/YieldWhatIf';
 import { ACCOUNT_TYPES, isAccountType } from './lib/accounts';
+import { recordHistory, removeMonth } from './lib/history';
 import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './lib/portfolio';
 import type { Category } from './lib/categories';
 import { ALL_ID, combine } from './lib/combine';
@@ -39,8 +41,21 @@ const DividendHistory = lazy(() => import('./components/DividendHistory'));
 const Exposure = lazy(() => import('./components/Exposure'));
 const AddMoney = lazy(() => import('./components/AddMoney'));
 const Risk = lazy(() => import('./components/Risk'));
+const IncomeHistory = lazy(() => import('./components/IncomeHistory'));
+
+/** Today where you are, as YYYY-MM-DD. */
+const localDate = () => new Date().toLocaleDateString('en-CA');
 
 const initial = loadData();
+
+/** A tab's panel. An error in it leaves the other views working. */
+function View({ value, retryOn, children }: { value: string; retryOn: unknown[]; children: ReactNode }) {
+  return (
+    <Tabs.Panel value={value}>
+      <ErrorBoundary resetKeys={retryOn}>{children}</ErrorBoundary>
+    </Tabs.Panel>
+  );
+}
 
 export default function App() {
   const [data, setData] = useState(initial.data);
@@ -58,6 +73,11 @@ export default function App() {
     setLastIn((l) => ({ ...l, [group.name]: tab! }));
     setTab(lastIn[name] ?? GROUPS.find((g) => g.name === name)!.tabs[0][0]);
   }
+
+  // Keep this month's entry in each current portfolio's history up to date.
+  useEffect(() => {
+    setData((d) => recordHistory(d, localDate()));
+  }, [data]);
 
   // Put lookups made by "Fetch everything" onto the holdings as they arrive.
   useEffect(() => {
@@ -103,6 +123,13 @@ export default function App() {
   const combined = activeId === ALL_ID ? all : undefined;
   const active = combined?.portfolio ?? data.portfolios.find((p) => p.id === activeId) ?? data.portfolios[0];
   const selectable = all ? [all.portfolio, ...data.portfolios] : data.portfolios;
+
+  // All accounts shows the histories of the accounts it adds up.
+  const recorded = combined
+    ? data.portfolios.filter((p) => p.kind === 'current')
+    : active?.kind === 'current'
+      ? [active]
+      : [];
 
   function update(change: (p: Portfolio) => Portfolio) {
     setData((d) => ({
@@ -187,6 +214,9 @@ export default function App() {
   }
 
   const summary = active && summarize(active.holdings);
+
+  // A view that failed is tried again after any of these change.
+  const retryOn = [data, active?.id, tab];
 
   return (
     <Container size="lg" py="lg">
@@ -297,8 +327,8 @@ export default function App() {
               ))}
             </Tabs.List>
           )}
-          <Tabs.Panel value="data">{tab === 'data' && <DataStatus portfolios={data.portfolios} />}</Tabs.Panel>
-          <Tabs.Panel value="overview">
+          <View retryOn={retryOn} value="data">{tab === 'data' && <DataStatus portfolios={data.portfolios} />}</View>
+          <View retryOn={retryOn} value="overview">
             {/* Mounted only when open, so it reads the latest saved lookups. */}
             {tab === 'overview' && active && (
               <Stack gap="lg">
@@ -306,8 +336,8 @@ export default function App() {
                 {combined && <ByAccount accounts={combined.accounts} onOpen={setActiveId} />}
               </Stack>
             )}
-          </Tabs.Panel>
-          <Tabs.Panel value="plan">
+          </View>
+          <View retryOn={retryOn} value="plan">
             {active && (
               <PlanView
                 profile={data.profile ?? {}}
@@ -320,8 +350,8 @@ export default function App() {
                 onCreate={createFromPlan}
               />
             )}
-          </Tabs.Panel>
-          <Tabs.Panel value="whatif">
+          </View>
+          <View retryOn={retryOn} value="whatif">
             {/* Stays mounted, so trial balances survive a look at another view. */}
             {active && (
               <YieldWhatIf
@@ -332,8 +362,8 @@ export default function App() {
                 incomeGoal={data.profile?.incomeTarget}
               />
             )}
-          </Tabs.Panel>
-          <Tabs.Panel value="add">
+          </View>
+          <View retryOn={retryOn} value="add">
             <Suspense fallback={<Text>Loading…</Text>}>
               {tab === 'add' && active && (
                 <AddMoney
@@ -345,8 +375,8 @@ export default function App() {
                 />
               )}
             </Suspense>
-          </Tabs.Panel>
-          <Tabs.Panel value="projections">
+          </View>
+          <View retryOn={retryOn} value="projections">
             <Suspense fallback={<Text>Loading…</Text>}>
             {tab === 'projections' && summary && (
               <Projections
@@ -362,13 +392,24 @@ export default function App() {
               />
             )}
             </Suspense>
-          </Tabs.Panel>
-          <Tabs.Panel value="calendar">
+          </View>
+          <View retryOn={retryOn} value="calendar">
             <Suspense fallback={<Text>Loading…</Text>}>
               {tab === 'calendar' && active && <IncomeCalendar holdings={active.holdings} cache={loadCache()} />}
             </Suspense>
-          </Tabs.Panel>
-          <Tabs.Panel value="dividends">
+          </View>
+          <View retryOn={retryOn} value="history">
+            <Suspense fallback={<Text>Loading…</Text>}>
+              {tab === 'history' && active && (
+                <IncomeHistory
+                  accounts={recorded}
+                  today={localDate()}
+                  onRemove={(month) => setData((d) => removeMonth(d, recorded.map((p) => p.id), month))}
+                />
+              )}
+            </Suspense>
+          </View>
+          <View retryOn={retryOn} value="dividends">
             <Suspense fallback={<Text>Loading…</Text>}>
               {tab === 'dividends' && active && (
                 <DividendHistory
@@ -378,18 +419,18 @@ export default function App() {
                 />
               )}
             </Suspense>
-          </Tabs.Panel>
-          <Tabs.Panel value="exposure">
+          </View>
+          <View retryOn={retryOn} value="exposure">
             <Suspense fallback={<Text>Loading…</Text>}>
               {tab === 'exposure' && active && <Exposure key={active.id} holdings={active.holdings} />}
             </Suspense>
-          </Tabs.Panel>
-          <Tabs.Panel value="risk">
+          </View>
+          <View retryOn={retryOn} value="risk">
             <Suspense fallback={<Text>Loading…</Text>}>
               {tab === 'risk' && active && <Risk key={active.id} holdings={active.holdings} />}
             </Suspense>
-          </Tabs.Panel>
-          <Tabs.Panel value="compare">
+          </View>
+          <View retryOn={retryOn} value="compare">
             <Stack gap="lg">
               {active && <Compare portfolios={selectable} activeId={active.id} monthly={data.profile?.monthly ?? 0} />}
               <Suspense fallback={<Text>Loading…</Text>}>
@@ -401,8 +442,8 @@ export default function App() {
                 )}
               </Suspense>
             </Stack>
-          </Tabs.Panel>
-          <Tabs.Panel value="portfolio">
+          </View>
+          <View retryOn={retryOn} value="portfolio">
             <Stack gap="lg">
         {active && summary && (
           <Stack gap="lg" key={active.id}>
@@ -456,7 +497,7 @@ export default function App() {
         )}
 
             </Stack>
-          </Tabs.Panel>
+          </View>
         </Tabs>
 
         <Backup

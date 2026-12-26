@@ -24,6 +24,7 @@ export const GROUPS: Group[] = [
     name: 'Analysis',
     tabs: [
       ['calendar', 'Income calendar'],
+      ['history', 'Income history'],
       ['dividends', 'Dividends'],
       ['risk', 'Risk'],
       ['compare', 'Compare'],

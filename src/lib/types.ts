@@ -29,6 +29,16 @@ export interface Holding {
   dividendAsOf?: string;
 }
 
+/** What a portfolio held on one day. */
+export interface Snapshot {
+  date: string;
+  value: number;
+  /** Holdings left out of the value for lack of a price. */
+  unpriced?: number;
+  /** Symbol, shares and yearly dividend a share, null when unknown. */
+  holdings: [symbol: string, shares: number, annualDividend: number | null][];
+}
+
 export type PortfolioKind = 'current' | 'potential';
 
 export interface Portfolio {
@@ -39,6 +49,8 @@ export interface Portfolio {
   account?: AccountType;
   holdings: Holding[];
   updatedAt: string;
+  /** One entry a month, oldest first. Kept for current portfolios. */
+  history?: Snapshot[];
 }
 
 export interface AppData {

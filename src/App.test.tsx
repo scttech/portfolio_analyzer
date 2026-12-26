@@ -184,7 +184,7 @@ describe("every view", () => {
     const views: [string, string[]][] = [
       ["Holdings", ["What you own", "Data"]],
       ["Planning", ["Yield what-if", "Projections"]],
-      ["Analysis", ["Income calendar", "Dividends", "Risk", "Compare"]],
+      ["Analysis", ["Income calendar", "Income history", "Dividends", "Risk", "Compare"]],
     ];
     for (const [group, tabs] of views) {
       await user.click(screen.getByRole("radio", { name: group }));
@@ -197,5 +197,46 @@ describe("every view", () => {
     }
     await user.click(screen.getByRole("radio", { name: "Overview" }));
     expect(screen.getByRole("tabpanel").textContent).not.toBe("");
+  });
+});
+
+describe("income history", () => {
+  it("records this month for current portfolios and follows edits", async () => {
+    const { user } = await open("Holdings", "Portfolio");
+    const month = new Date().toLocaleDateString("en-CA").slice(0, 7);
+    expect(saved().portfolios[0].history).toMatchObject([{ holdings: [["VTI", 20, 3], ["KO", 10, 2.1]] }]);
+    expect(saved().portfolios[0].history![0].date.startsWith(month)).toBe(true);
+    expect(saved().portfolios[1].history).toBeUndefined();
+    await user.click(screen.getByRole("button", { name: "Remove KO" }));
+    expect(saved().portfolios[0].history).toMatchObject([{ holdings: [["VTI", 20, 3]] }]);
+    await user.click(screen.getByRole("radio", { name: "Analysis" }));
+    await user.click(screen.getByRole("tab", { name: "Income history" }));
+    await screen.findByText(/is recorded so far, at \$60\.00/);
+  });
+});
+
+describe("a view that fails", () => {
+  it("leaves the other views working", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.doMock("./components/Overview", () => ({
+      default: () => {
+        throw new Error("overview broke");
+      },
+    }));
+    try {
+      // With holdings saved, the app opens on the overview.
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      vi.resetModules();
+      const { default: App } = await import("./App");
+      const { user } = show(<App />);
+      await screen.findByText("This view ran into a problem");
+      await user.click(screen.getByRole("radio", { name: "Holdings" }));
+      await screen.findByRole("tab", { name: "Portfolio" });
+      expect(screen.queryByText("This view ran into a problem")).toBeNull();
+      expect(screen.getAllByText("KO").length).toBeGreaterThan(0);
+    } finally {
+      vi.doUnmock("./components/Overview");
+      vi.restoreAllMocks();
+    }
   });
 });

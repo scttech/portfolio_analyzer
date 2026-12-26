@@ -5,8 +5,8 @@ import { sortRows, type SortValue, type TableSort } from '../lib/tableSort';
 
 export interface Column<T> {
   label: string;
-  /** What the column sorts by. */
-  value: (row: T) => SortValue;
+  /** What the column sorts by; without it the column cannot be sorted. */
+  value?: (row: T) => SortValue;
   cell: (row: T) => ReactNode;
   right?: boolean;
   width?: number;
@@ -43,16 +43,16 @@ export default function DataTable<T>({ columns, rows, rowKey, search, searchLabe
       filters.every((f) => f.options.find((o) => o.label === chosen[f.label])?.test(row) ?? true),
   );
   const by = columns.find((c) => c.label === sort?.key);
-  const sorted = by ? sortRows(matches, by.value, sort!.descending) : matches;
+  const sorted = by?.value ? sortRows(matches, by.value, sort!.descending) : matches;
   const shown = limit ? sorted.slice(0, limit) : sorted;
   const filtered = matches.length !== rows.length;
   const changed = sort || text || Object.values(chosen).some(Boolean);
 
-  function toggle(column: Column<T>) {
-    const active = sort?.key === column.label;
+  function toggle({ label, value }: Column<T> & Required<Pick<Column<T>, 'value'>>) {
+    const active = sort?.key === label;
     // Text starts A to Z; numbers start with the largest.
-    const first = !rows.some((r) => typeof column.value(r) === 'string');
-    setSort({ key: column.label, descending: active ? !sort.descending : first });
+    const first = !rows.some((r) => typeof value(r) === 'string');
+    setSort({ key: label, descending: active ? !sort.descending : first });
   }
 
   return (
@@ -109,9 +109,18 @@ export default function DataTable<T>({ columns, rows, rowKey, search, searchLabe
                     ta={c.right ? 'right' : undefined}
                     aria-sort={!active ? undefined : sort.descending ? 'descending' : 'ascending'}
                   >
-                    <UnstyledButton fz="sm" fw={700} ta={c.right ? 'right' : undefined} onClick={() => toggle(c)}>
-                      {c.label} <Icon size={14} opacity={active ? 1 : 0.4} aria-hidden />
-                    </UnstyledButton>
+                    {c.value ? (
+                      <UnstyledButton
+                        fz="sm"
+                        fw={700}
+                        ta={c.right ? 'right' : undefined}
+                        onClick={() => toggle({ ...c, value: c.value! })}
+                      >
+                        {c.label} <Icon size={14} opacity={active ? 1 : 0.4} aria-hidden />
+                      </UnstyledButton>
+                    ) : (
+                      c.label
+                    )}
                   </Table.Th>
                 );
               })}

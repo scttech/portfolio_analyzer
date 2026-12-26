@@ -89,7 +89,15 @@ Under **Planning**, type or slide the dollar balance of any holding and watch th
 ## Finding your way
 
 Views are grouped: **Overview**; **Holdings** (Portfolio, What you own, Data); **Planning** (Plan, Add money,
-Projections); and **Analysis** (Income calendar, Dividends, Risk, Compare).
+Projections); and **Analysis** (Income calendar, Income history, Dividends, Risk, Compare).
+
+## If something breaks
+
+An error in one view shows a message there, and the rest of the app keeps working. If the whole page cannot be drawn, a recovery screen lets you reload, download your saved data, or set it aside and start fresh. The downloaded file restores like a backup.
+
+## Income history
+
+Each month you open the app, it records every current portfolio's value, shares and dividends; the last figures seen in a month are kept. **Analysis, Income history** shows yearly dividend income month by month and splits each change into dividend raises and cuts, and buying and selling, so new money is not mistaken for growth. It cannot fill in months before it started or months you did not open the app. The history is saved with your data and included in backups.
 
 ## Fetch everything
 

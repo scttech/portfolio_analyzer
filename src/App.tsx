@@ -11,6 +11,7 @@ import DataStatus from './components/DataStatus';
 import Disclaimer from './components/Disclaimer';
 import Gains from './components/Gains';
 import IncomeSources from './components/IncomeSources';
+import StressTest from './components/StressTest';
 import ErrorBoundary from './components/ErrorBoundary';
 import HoldingsTable from './components/HoldingsTable';
 import MarketData from './components/MarketData';
@@ -437,6 +438,11 @@ export default function App() {
             <Suspense fallback={<Text>Loading…</Text>}>
               {tab === 'risk' && active && <Risk key={active.id} holdings={active.holdings} />}
             </Suspense>
+          </View>
+          <View retryOn={retryOn} value="stress">
+            {tab === 'stress' && active && (
+              <StressTest key={active.id} holdings={active.holdings} incomeGoal={data.profile?.incomeTarget} />
+            )}
           </View>
           <View retryOn={retryOn} value="compare">
             <Stack gap="lg">

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { holding, pageText, show } from '../test/render';
 import Gains from './Gains';
 import IncomeSources from './IncomeSources';
+import StressTest from './StressTest';
 
 describe('gain and loss view', () => {
   it('totals the gain and yield on cost, and names what is left out', () => {
@@ -46,5 +47,34 @@ describe('income sources view', () => {
   it('says when there is no income', () => {
     show(<IncomeSources holdings={[holding('E', 1, 10)]} />);
     expect(pageText()).toContain('No dividend income to break down yet.');
+  });
+});
+
+describe('stress test view', () => {
+  const list = [holding('KO', 10, 10, 6), holding('SPAXX', 100, 1, 0.6, { cash: true })];
+  const figures = () => screen.getByRole('status').textContent;
+
+  it('shows what a scenario does to value, income and the goal', async () => {
+    const { user } = show(<StressTest holdings={list} incomeGoal={10} />);
+    // A bear market: stock down 35%, its dividend 10%, and cash interest halved.
+    expect(figures()).toContain('$165.00');
+    expect(figures()).toContain('$84.00');
+    expect(figures()).toContain('70%');
+    expect(figures()).toContain('now 100%');
+    await user.selectOptions(screen.getByLabelText('Scenario'), 'Severe crash');
+    expect(figures()).toContain('$150.00');
+    screen.getByRole('slider', { name: 'Stock prices change' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(figures()).toContain('$151.00');
+    expect((screen.getByLabelText('Scenario') as HTMLSelectElement).value).toBe('custom');
+    await user.click(screen.getByRole('checkbox'));
+    expect(pageText()).toContain('None of these holdings has warning signs');
+  });
+
+  it('needs holdings, and says what is missing', () => {
+    show(<StressTest holdings={[]} />);
+    expect(pageText()).toContain('Add or import holdings');
+    show(<StressTest holdings={[holding('NEW', 1)]} />);
+    expect(pageText()).toContain('Holdings missing a price: 1. Missing a dividend: 1.');
   });
 });

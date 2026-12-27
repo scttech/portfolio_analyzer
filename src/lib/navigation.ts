@@ -29,6 +29,7 @@ export const GROUPS: Group[] = [
       ['sources', 'Income sources'],
       ['dividends', 'Dividends'],
       ['risk', 'Risk'],
+      ['stress', 'Stress test'],
       ['compare', 'Compare'],
     ],
   },

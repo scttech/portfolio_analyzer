@@ -89,9 +89,13 @@ Under **Planning**, type or slide the dollar balance of any holding and watch th
 ## Finding your way
 
 Views are grouped: **Overview**; **Holdings** (Portfolio, Gain and loss, What you own, Data); **Planning** (Plan, Add money,
-Projections); and **Analysis** (Income calendar, Income history, Income sources, Dividends, Risk, Compare).
+Projections); and **Analysis** (Income calendar, Income history, Income sources, Dividends, Risk, Stress test, Compare).
 
 **Gain and loss** shows what each holding has made or lost against your average cost, and its yield on cost. It counts price only, not dividends already received or anything sold. **Income sources** shows how much of your dividend income rests on your largest payers, and what you would lose if they cut. The Overview warns when one stock provides 20% or more of it.
+
+## Stress test
+
+**Analysis, Stress test** applies a scenario, or your own changes to stock prices, bond prices, stock dividends and cash interest, and shows the value, income and progress toward your income goal that would result. It can also assume that holdings with dividend warning signs stop paying. The scenarios are round numbers to think with, not forecasts.
 
 ## If something breaks
 

@@ -1,6 +1,7 @@
 import { deposit, type Mix } from './allocation';
 import { trailingAnnual } from './alphaVantage';
-import { ASSUMED_YIELD, CATEGORY_KEYS, categoryOf, examplesFor, type Category } from './categories';
+import { ASSUMED_YIELD, CATEGORY_KEYS, categoryOf, examplesFor, type Category, type Provider } from './categories';
+import { isMoneyMarket } from './cash';
 import { isStock } from './funds';
 import { paymentsOf, type MarketCache } from './market';
 import { newId } from './portfolio';
@@ -14,14 +15,14 @@ export function known(symbol: string, holdings: Holding[], cache: MarketCache) {
   const annual =
     held.find((h) => h.annualDividend !== undefined)?.annualDividend ?? (payments ? trailingAnnual(payments) : undefined);
   const yieldPct = price && annual !== undefined ? (annual / price) * 100 : undefined;
-  return { price: price ?? (symbol === 'SPAXX' ? 1 : undefined), yieldPct };
+  return { price: price ?? (isMoneyMarket(symbol) ? 1 : undefined), yieldPct };
 }
 
 /**
  * What can be bought in a category: your funds first, largest first, then
  * examples, then your own stocks. Stocks come last so none is picked for you.
  */
-export function candidates(category: Category, holdings: Holding[], provider: 'any' | 'fidelity' = 'any') {
+export function candidates(category: Category, holdings: Holding[], provider: Provider = 'any') {
   const mine = holdings
     .filter((h) => categoryOf(h) === category && h.price !== undefined)
     .sort((a, b) => b.shares * b.price! - a.shares * a.price!);
@@ -92,7 +93,7 @@ export function purchases(
 export function applyPurchases(holdings: Holding[], bought: Purchase[]): Holding[] {
   const next = holdings.map((h) => ({ ...h }));
   for (const p of bought) {
-    const cash = p.symbol === 'SPAXX';
+    const cash = isMoneyMarket(p.symbol);
     const held = next.find((h) => h.symbol === p.symbol);
     const price = held?.price ?? p.price;
     if (!held) {

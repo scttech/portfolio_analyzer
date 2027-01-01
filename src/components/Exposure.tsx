@@ -100,7 +100,7 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
             <Text size="sm">
               {key
                 ? `${pending.length} ${pending.length === 1 ? 'request' : 'requests'}; ${remaining} of ${DAILY_LIMIT} left today. Largest funds go first.`
-                : 'To fetch fund details, first save an Alpha Vantage key on the Portfolio tab.'}
+                : 'To fetch fund details, first save an Alpha Vantage key in Settings.'}
             </Text>
           </Group>
         )}

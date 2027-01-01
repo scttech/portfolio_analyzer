@@ -142,7 +142,8 @@ describe("the portfolio view", () => {
     const files = catchDownloads();
     choose("b");
     await user.click(screen.getByRole("button", { name: "Download CSV" }));
-    await user.click(screen.getByRole("button", { name: "Download backup" }));
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(await screen.findByRole("button", { name: "Download backup" }));
     expect(files.map((f) => f.name.split("-")[0])).toEqual(["other", "portfolio"]);
     expect(pageText()).toContain("Last backup: ");
   });
@@ -157,8 +158,10 @@ describe("the portfolio view", () => {
   it("restores a backup", async () => {
     const { user } = await open("Holdings", "Portfolio");
     const other: AppData = { version: 1, portfolios: [{ ...data.portfolios[1], name: "From file" }] };
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await screen.findByRole("button", { name: "Restore from backup" });
     await chooseFile(user, "b.json", JSON.stringify(other), 1);
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Restore" }));
+    await user.click(await screen.findByRole("button", { name: "Restore" }));
     await waitFor(() => expect(saved().portfolios.map((p) => p.name)).toEqual(["From file"]));
     expect(screen.queryByText("You have no backup yet")).toBeNull();
   });
@@ -238,5 +241,33 @@ describe("a view that fails", () => {
       vi.doUnmock("./components/Overview");
       vi.restoreAllMocks();
     }
+  });
+});
+
+describe("settings", () => {
+  it("saves a key that the views notice, and preferences", async () => {
+    const { user } = await open("Holdings", "Portfolio");
+    await user.click(screen.getByRole("button", { name: "Add a key in Settings" }));
+    await user.type(await screen.findByLabelText("Massive API key"), "abc");
+    await user.click(screen.getByRole("button", { name: "Save Massive key" }));
+    expect(localStorage.getItem("portfolio-analyzer:massive-key")).toBe("abc");
+    // The Portfolio view behind the panel now offers the lookup.
+    expect(screen.queryByText("Looking these up needs a free API key.")).toBeNull();
+
+    const panel = within(screen.getByRole("dialog"));
+    await user.type(panel.getByLabelText("Monthly dividend income you want"), "250");
+    await user.selectOptions(panel.getByLabelText("Example funds from"), "fidelity");
+    expect(saved().profile).toMatchObject({ incomeTarget: 250, provider: "fidelity" });
+
+    const box = screen.getByRole("checkbox", { name: /Fetch everything by itself/ });
+    await user.click(box);
+    expect(localStorage.getItem("portfolio-analyzer:auto-fetch")).toBe("yes");
+    await user.click(box);
+    expect(localStorage.getItem("portfolio-analyzer:auto-fetch")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Forget Massive key" }));
+    expect(localStorage.getItem("portfolio-analyzer:massive-key")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Dark theme" }));
+    expect((screen.getByRole("radio", { name: "Dark theme" }) as HTMLInputElement).checked).toBe(true);
   });
 });

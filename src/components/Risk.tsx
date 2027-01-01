@@ -127,7 +127,7 @@ export default function Risk({ holdings }: { holdings: Holding[] }) {
               <Text size="sm">
                 {massive
                   ? `${pending.length} ${pending.length === 1 ? 'symbol' : 'symbols'} to fetch, about ${Math.ceil(pending.length / 5)} min at Massive's 5 requests a minute. ${MARKET} is included for comparison.`
-                  : 'To fetch price history, first save a Massive key on the Portfolio tab.'}
+                  : 'To fetch price history, first save a Massive key in Settings.'}
               </Text>
             </Group>
           )

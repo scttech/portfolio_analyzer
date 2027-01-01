@@ -32,7 +32,7 @@ describe('data status', () => {
 
   it('lists what is missing and asks for a key', () => {
     show(<DataStatus portfolios={portfolios} />);
-    expect(pageText()).toContain('Save a Massive or Alpha Vantage key on the Portfolio tab first.');
+    expect(pageText()).toContain('Save a Massive or Alpha Vantage key in Settings first.');
     expect(row(/^Prices/)).toContain('VTI1');
     expect(row(/^Payout ratios/)).toContain('None');
     expect(screen.queryByRole('button')).toBeNull();
@@ -82,15 +82,6 @@ describe('data status', () => {
     expect(pageText()).toContain('A Massive key would cover most prices');
   });
 
-  it('remembers the choice to carry on by itself', async () => {
-    useKeys({ alpha: true });
-    const { user } = show(<DataStatus portfolios={portfolios} />);
-    const box = screen.getByRole('checkbox', { name: /Carry on by itself/ }) as HTMLInputElement;
-    await user.click(box);
-    expect(localStorage.getItem('portfolio-analyzer:auto-fetch')).toBe('yes');
-    await user.click(box);
-    expect(localStorage.getItem('portfolio-analyzer:auto-fetch')).toBeNull();
-  });
 });
 
 describe('all accounts', () => {

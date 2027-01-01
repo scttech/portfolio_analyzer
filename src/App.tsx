@@ -1,9 +1,8 @@
-import { Alert, Button, Container, Group, NativeSelect, Paper, SegmentedControl, Stack, Tabs, Text, Title } from '@mantine/core';
+import { Alert, Button, Container, Drawer, Group, NativeSelect, Paper, SegmentedControl, Stack, Tabs, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { IconChartPie, IconCopy, IconDownload, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconCopy, IconDownload, IconPencil, IconPlus, IconSettings, IconTrash } from '@tabler/icons-react';
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AllHoldings, ByAccount } from './components/AllAccounts';
-import Backup from './components/Backup';
 import BackupReminder from './components/BackupReminder';
 import Compare from './components/Compare';
 import CsvImport from './components/CsvImport';
@@ -18,10 +17,12 @@ import MarketData from './components/MarketData';
 import Overview from './components/Overview';
 import { askName } from './components/NameForm';
 import PlanView from './components/PlanView';
+import Settings from './components/Settings';
 import Summary from './components/Summary';
-import ThemeToggle from './components/ThemeToggle';
 import YieldWhatIf from './components/YieldWhatIf';
 import { ACCOUNT_TYPES, isAccountType } from './lib/accounts';
+import { keysVersion, subscribeKeys } from './lib/apiKey';
+import { isMoneyMarket } from './lib/cash';
 import { recordHistory, removeMonth } from './lib/history';
 import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './lib/portfolio';
 import type { Category } from './lib/categories';
@@ -71,6 +72,9 @@ export default function App() {
   const [lastIn, setLastIn] = useState<Record<string, string>>({});
   const fetched = useSyncExternalStore(subscribeFetch, fetchState).version;
   const group = groupOf(tab);
+  const [settings, setSettings] = useState(false);
+  // Redraw when a key is saved or removed, so every view sees it.
+  useSyncExternalStore(subscribeKeys, keysVersion);
 
   function openGroup(name: string) {
     setLastIn((l) => ({ ...l, [group.name]: tab! }));
@@ -184,7 +188,7 @@ export default function App() {
     createPotential('New portfolio from plan', suggested, (cache) => {
       const bought = picks.map(({ symbol, category, amount, price }) => {
         const held = keep.find((h) => h.symbol === symbol);
-        const cash = symbol === 'SPAXX';
+        const cash = isMoneyMarket(symbol);
         const holding: Holding = held
           ? { ...held, targetAmount: held.shares * (held.price ?? 0) + amount }
           : { id: newId(), symbol, category, shares: 0, targetAmount: amount, price, ...(cash && { cash }) };
@@ -226,12 +230,14 @@ export default function App() {
       <Stack gap="lg">
         <Group justify="space-between" component="header">
           <Group gap="xs">
-            <IconChartPie size={32} color="var(--mantine-primary-color-filled)" aria-hidden />
+            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" width={48} height={48} />
             <Title order={1} size="h2">
               Portfolio Analyzer
             </Title>
           </Group>
-          <ThemeToggle />
+          <Button variant="default" onClick={() => setSettings(true)} leftSection={<IconSettings size={16} />}>
+            Settings
+          </Button>
         </Group>
 
         <Disclaimer />
@@ -507,23 +513,30 @@ export default function App() {
           <MarketData
             holdings={active.holdings}
             onData={(cache) => setData((d) => ({ ...d, portfolios: applyToPortfolios(d.portfolios, cache) }))}
+            onSettings={() => setSettings(true)}
           />
         )}
 
             </Stack>
           </View>
         </Tabs>
-
-        <Backup
-          lastAt={backup.at}
-          onDownload={backUp}
-          onRestore={(d) => {
-            remember(backedUp(d)); // the file it came from is a backup of it
-            setData(d);
-            setActiveId(d.portfolios[0]?.id);
-          }}
-        />
       </Stack>
+
+      <Drawer opened={settings} onClose={() => setSettings(false)} title="Settings" position="right" size="md" closeButtonProps={{ 'aria-label': 'Close settings' }}>
+        <ErrorBoundary>
+          <Settings
+            profile={data.profile ?? {}}
+            onProfile={(profile) => setData((d) => ({ ...d, profile }))}
+            lastBackup={backup.at}
+            onDownload={backUp}
+            onRestore={(d) => {
+              remember(backedUp(d)); // the file it came from is a backup of it
+              setData(d);
+              setActiveId(d.portfolios[0]?.id);
+            }}
+          />
+        </ErrorBoundary>
+      </Drawer>
     </Container>
   );
 }

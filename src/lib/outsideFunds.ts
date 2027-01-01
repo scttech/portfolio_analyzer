@@ -1,6 +1,6 @@
 // Dividend funds you do not hold that a suggestion may also draw on.
 import { loadApiKey, loadMassiveKey } from './apiKey';
-import { examplesFor } from './categories';
+import { examplesFor, type Provider } from './categories';
 import { lookupProfiles } from './lookThrough';
 import { refresh, type MarketCache } from './market';
 import { massiveClient, weeklyCloses } from './massive';
@@ -14,7 +14,7 @@ export const OUTSIDE_CHOICES =
   'SCHD VYM VIG DGRO DVY HDV SPYD SPHD NOBL SDY DGRW FDVV FDRR JEPI JEPQ DIVO VYMI SCHY IDV FIDI VDIGX'.split(' ');
 
 /** Those considered until you choose your own. */
-export const defaultOutside = (provider: 'any' | 'fidelity' = 'any') => examplesFor('dividend', provider);
+export const defaultOutside = (provider: Provider = 'any') => examplesFor('dividend', provider);
 
 /**
  * The chosen funds you do not hold, as holdings of no shares. Those without a saved

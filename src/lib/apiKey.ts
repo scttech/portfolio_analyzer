@@ -1,12 +1,24 @@
 // Keys are kept apart from portfolio data so they never end up in a backup file.
 // Only the dev server reads .env.local. Production builds drop those branches,
 // so the keys are not copied into the published JavaScript.
+const listeners = new Set<() => void>();
+let version = 0;
+
+/** So every view notices a key being saved or removed. */
+export const subscribeKeys = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+export const keysVersion = () => version;
+
 function keyStore(name: string, devKey: string) {
+  // Used only when storage is blocked, so a key still lasts until the page closes.
+  let unsaved = '';
   return {
     load(): { key: string; fromEnv: boolean } {
-      let saved = '';
+      let saved = unsaved;
       try {
-        saved = localStorage.getItem(name) ?? '';
+        saved = localStorage.getItem(name) ?? unsaved;
       } catch {
         /* storage blocked */
       }
@@ -16,9 +28,12 @@ function keyStore(name: string, devKey: string) {
       try {
         if (key) localStorage.setItem(name, key);
         else localStorage.removeItem(name);
+        unsaved = '';
       } catch {
-        /* storage blocked: the key lasts until the page closes */
+        unsaved = key;
       }
+      version++;
+      listeners.forEach((l) => l());
     },
   };
 }

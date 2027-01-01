@@ -63,3 +63,16 @@ describe('safety', () => {
     expect(safety(undefined, 100, now)).toBeUndefined();
   });
 });
+
+describe('just after New Year', () => {
+  const january = new Date('2027-01-01T12:00:00Z');
+  const paidOn = (exDate: string) => ({ payments: [{ exDate, amount: 1 }], adjusted: true, longHistory: true, earnings: { eps: -1, dividend: 1 } });
+
+  it('still judges a payer whose history began last year', () => {
+    expect(safety(paidOn('2026-12-02'), 50, january)?.level).toBe('warning');
+  });
+
+  it('says nothing about one that last paid long ago', () => {
+    expect(safety(paidOn('2019-03-01'), 50, january)).toBeUndefined();
+  });
+});

@@ -1,4 +1,4 @@
-import { Button, FileButton, Group, Paper, Text, Title } from '@mantine/core';
+import { Button, FileButton, Group, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { IconDownload, IconRestore } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
@@ -28,6 +28,7 @@ export default function Backup({ lastAt, onDownload, onRestore }: Props) {
         children: <Text size="sm">This replaces every portfolio saved in this browser.</Text>,
         labels: { confirm: 'Restore', cancel: 'Cancel' },
         confirmProps: { color: 'red' },
+        zIndex: 300, // above the settings panel
         onConfirm: () => {
           saveCache(mergeCaches(loadCache(), history));
           onRestore(restored);
@@ -41,8 +42,8 @@ export default function Backup({ lastAt, onDownload, onRestore }: Props) {
   }
 
   return (
-    <Paper>
-      <Title order={2} size="h3" mb="xs">
+    <section aria-label="Backup">
+      <Title order={3} size="h4" mb="xs">
         Backup
       </Title>
       <Text size="sm" c="dimmed" mb="sm">
@@ -69,6 +70,6 @@ export default function Backup({ lastAt, onDownload, onRestore }: Props) {
           {message}
         </Text>
       )}
-    </Paper>
+    </section>
   );
 }

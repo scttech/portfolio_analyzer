@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CATEGORY_KEYS, examplesFor } from './categories';
+import { isMoneyMarket } from './cash';
+import { CATEGORY_KEYS, categoryOf, examplesFor, PROVIDERS, type Provider } from './categories';
 import type { Mix } from './allocation';
 import { isStock, swapStocks } from './funds';
 
@@ -32,5 +33,31 @@ describe('fund preference', () => {
     expect(examplesFor('dividend', 'fidelity')[0]).toBe('FDVV');
     expect(examplesFor('dividend', 'any')[0]).toBe('SCHD');
     expect(examplesFor('bonds', 'fidelity')).toContain('BND');
+  });
+});
+
+describe('fund families', () => {
+  const families = Object.entries(PROVIDERS);
+
+  it('puts each family first in every category, with funds the app can place there', () => {
+    for (const [key, family] of families) {
+      for (const category of CATEGORY_KEYS) {
+        const symbols = family.funds[category];
+        expect(examplesFor(category, key as Provider)[0]).toBe(symbols[0]);
+        for (const symbol of symbols) {
+          expect([symbol, categoryOf({ symbol, cash: category === 'cash' })]).toEqual([symbol, category]);
+        }
+      }
+    }
+  });
+
+  it('knows which of their cash funds are money markets', () => {
+    for (const symbol of ['SPAXX', 'VMFXX', 'VUSXX', 'SWVXX']) expect(isMoneyMarket(symbol)).toBe(true);
+    // Treasury bill ETFs are priced like any other fund.
+    for (const symbol of ['SGOV', 'BIL']) expect(isMoneyMarket(symbol)).toBe(false);
+  });
+
+  it('treats a saved choice it does not know as no preference', () => {
+    expect(examplesFor('us', 'gone' as Provider)).toEqual(examplesFor('us'));
   });
 });

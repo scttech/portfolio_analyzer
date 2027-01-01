@@ -143,7 +143,7 @@ export default function DividendHistory({ holdings, onData }: Props) {
               {massive ? 'Massive covers most symbols in about a minute. ' : ''}
               {key
                 ? requests > 0 && `About ${requests} Alpha Vantage ${requests === 1 ? 'request' : 'requests'}; ${remaining} of ${DAILY_LIMIT} left today. Largest income goes first.`
-                : !massive && 'To fetch history, first save a Massive or Alpha Vantage key on the Portfolio tab.'}
+                : !massive && 'To fetch history, first save a Massive or Alpha Vantage key in Settings.'}
             </Text>
           </Group>
         )}

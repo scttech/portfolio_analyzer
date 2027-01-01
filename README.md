@@ -1,8 +1,13 @@
+<p align="center">
+  <img src="docs/logo.png" alt="" width="180">
+</p>
+
 # Portfolio Analyzer
 
 Build and compare stock and ETF portfolios. Data stays in your browser's local storage.
 
-**Not financial advice.** For education and illustration only.
+> [!WARNING]
+> **Not financial advice.** For education and illustration only.
 
 ## Run
 
@@ -20,7 +25,7 @@ Two free keys, each optional:
   Put it in the app, or `VITE_MASSIVE_KEY` in `.env.local`. Free use is for personal use only.
 - **Alpha Vantage**: fund holdings, fees, returns and mutual funds (25 requests a day).
 
-Get an Alpha Vantage key at https://www.alphavantage.co/support/#api-key and paste it into the app.
+Get an Alpha Vantage key at https://www.alphavantage.co/support/#api-key and paste it into **Settings** (top right).
 For local development you can instead put it in `.env.local` (ignored by Git):
 
     VITE_ALPHA_VANTAGE_KEY=your-key
@@ -129,6 +134,10 @@ The Risk tab uses two years of weekly prices from Massive, plus dividends, to sh
 swung, its worst fall from a high, how that compares with VTI and which holdings move together. The first run takes
 one request per symbol at 5 a minute (about 12 minutes for 60 symbols); the history is then reused for 30 days.
 Mutual funds are not covered. Two years may not include a serious crash.
+
+## Settings
+
+The **Settings** button at the top right holds the light or dark theme, your API keys, your monthly income goal, a preferred fund family (Fidelity, Vanguard, Schwab, iShares or SPDR) for the example funds, whether to fetch data by itself, and backups.
 
 ## Backups
 

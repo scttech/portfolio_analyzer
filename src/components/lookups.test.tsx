@@ -20,7 +20,7 @@ const click = async (ui: ReturnType<typeof show>, name: RegExp) => ui.user.click
 describe('prices and dividends', () => {
   const setup = () => {
     const onData = vi.fn();
-    const ui = show(<MarketData holdings={[holding('VTI', 1)]} onData={onData} />);
+    const ui = show(<MarketData holdings={[holding('VTI', 1)]} onData={onData} onSettings={() => {}} />);
     return { ui, onData };
   };
 

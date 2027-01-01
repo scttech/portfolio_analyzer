@@ -43,7 +43,7 @@ describe('payout ratios', () => {
 
   it('asks for a key when something is not fetched', () => {
     show(<PayoutRatios stocks={[{ symbol: 'NEW' }]} cache={{}} onCache={() => {}} />);
-    expect(pageText()).toContain('To fetch them, first save an Alpha Vantage key on the Portfolio tab.');
+    expect(pageText()).toContain('To fetch them, first save an Alpha Vantage key in Settings.');
     expect(screen.queryByRole('table')).toBeNull();
   });
 });
@@ -103,7 +103,7 @@ describe('what you really own', () => {
 
   it('asks for a key to fetch what is missing', () => {
     setup([holding('CCC', 1, 100, 1, { stock: false })]);
-    expect(pageText()).toContain('To fetch fund details, first save an Alpha Vantage key on the Portfolio tab.');
+    expect(pageText()).toContain('To fetch fund details, first save an Alpha Vantage key in Settings.');
     expect(pageText()).toContain('Not looked up yet: CCC.');
   });
 
@@ -239,7 +239,7 @@ describe('plan', () => {
 
   it('switches the example funds to Fidelity and lets you pick one', async () => {
     const { user, saved } = setup(answered);
-    await user.click(radio('Fidelity ETFs'));
+    await user.selectOptions(screen.getByLabelText('Which funds should the examples favor?'), 'fidelity');
     expect(pageText()).toContain('Fidelity has no total US market ETF.');
     fireEvent.change(screen.getByRole('combobox', { name: 'Example fund for US stocks' }), { target: { value: 'ONEQ' } });
     expect(saved().picks).toMatchObject({ us: 'ONEQ' });

@@ -73,7 +73,7 @@ export default function PayoutRatios({ stocks, cache, onCache }: Props) {
           <Text size="sm">
             {key
               ? `${pending.length} Alpha Vantage ${pending.length === 1 ? 'request' : 'requests'}; ${remaining} of ${DAILY_LIMIT} left today. Largest income goes first.`
-              : 'To fetch them, first save an Alpha Vantage key on the Portfolio tab.'}
+              : 'To fetch them, first save an Alpha Vantage key in Settings.'}
           </Text>
         </Group>
       )}

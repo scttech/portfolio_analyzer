@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { cents, money, percent } from '../format';
 import { loadCache } from '../lib/market';
 import { safety } from '../lib/safety';
+import type { Provider } from '../lib/categories';
 import type { Holding } from '../lib/types';
 import { lines, needed, sliderRange, totals, type Line } from '../lib/whatIf';
 import DataTable from './DataTable';
@@ -14,7 +15,7 @@ import SymbolLink from './SymbolLink';
 interface Props {
   holdings: Holding[];
   allHoldings: Holding[];
-  provider?: 'any' | 'fidelity';
+  provider?: Provider;
   incomeGoal?: number;
 }
 

@@ -1,8 +1,8 @@
-import { Alert, Button, Checkbox, Group, Loader, Paper, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Button, Group, Loader, Paper, Stack, Table, Text, Title } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
-import { alphaEstimate, autoFetch, canFetch, fetchAll, fetchState, items, needs, setAutoFetch, stopAll, subscribeFetch, type Needs } from '../lib/fetchAll';
+import { alphaEstimate, canFetch, fetchAll, fetchState, items, needs, stopAll, subscribeFetch, type Needs } from '../lib/fetchAll';
 import { jobState, subscribe } from '../lib/historyJob';
 import { loadCache } from '../lib/market';
 import type { Portfolio } from '../lib/types';
@@ -20,7 +20,6 @@ const SHOWN = 8;
 export default function DataStatus({ portfolios }: { portfolios: Portfolio[] }) {
   const job = useSyncExternalStore(subscribeFetch, fetchState);
   const history = useSyncExternalStore(subscribe, jobState);
-  const [auto, setAuto] = useState(autoFetch);
   const list = items(portfolios);
   const cache = loadCache();
   const missing = needs(list, cache);
@@ -52,7 +51,7 @@ export default function DataStatus({ portfolios }: { portfolios: Portfolio[] }) 
           Looks up what the other views need for the {list.length} symbols in all your portfolios, current ones and
           largest holdings first. Saved answers are reused, so running it again only fetches what is missing or old.
         </Text>
-        {!massive && !key && <Alert color="blue">Save a Massive or Alpha Vantage key on the Portfolio tab first.</Alert>}
+        {!massive && !key && <Alert color="blue">Save a Massive or Alpha Vantage key in Settings first.</Alert>}
         {(massive || key) && (
           <>
             <Group mb="sm">
@@ -86,15 +85,9 @@ export default function DataStatus({ portfolios }: { portfolios: Portfolio[] }) 
             <Text role="status" size="sm" mb="sm">
               {job.message}
             </Text>
-            <Checkbox
-              label="Carry on by itself each time I open the app, until nothing is missing"
-              description="It uses that day's Alpha Vantage requests, leaving none for other lookups."
-              checked={auto}
-              onChange={(e) => {
-                setAutoFetch(e.currentTarget.checked);
-                setAuto(e.currentTarget.checked);
-              }}
-            />
+            <Text size="sm" c="dimmed">
+              To have this carry on by itself each time you open the app, turn that on in Settings.
+            </Text>
           </>
         )}
         {!massive && key && (

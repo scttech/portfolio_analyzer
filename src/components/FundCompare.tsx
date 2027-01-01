@@ -211,7 +211,7 @@ export default function FundCompare({ holdings, onData }: Props) {
               ? `Needs ${requests} Alpha Vantage ${requests === 1 ? 'request' : 'requests'}; ${remaining} of ${DAILY_LIMIT} left today.`
               : massive
                 ? 'Fees, holdings and returns also need an Alpha Vantage key.'
-                : 'To fetch data, first save an API key on the Portfolio tab.'}
+                : 'To fetch data, first save an API key in Settings.'}
           </Text>
         )}
         {cash && <Text size="sm" mt="sm">{cash} is a money market fund, so there is nothing to compare.</Text>}

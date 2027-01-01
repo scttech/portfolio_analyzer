@@ -33,6 +33,8 @@ export interface DividendRecord {
   /** Yearly growth over the last 1, 3, 5 and 10 complete years, as a fraction. */
   growth: Partial<Record<1 | 3 | 5 | 10, number>>;
   cuts: number[];
+  /** Nothing this year or in any complete year, and nothing lately. */
+  never: boolean;
   /** Change in the latest payments against a year earlier, when that is a fall. */
   recentFall?: number;
 }
@@ -100,9 +102,13 @@ export function dividendRecord(entry: MarketEntry | undefined, now = new Date())
     const start = years[years.length - 1 - n];
     if (end && start && start.total > 0) growth[n] = (end.total / start.total) ** (1 / n) - 1;
   }
+  const soFar = of(current);
+  // A history that began last year has no complete year yet, and early in January nothing this year.
+  const lately = paid.some((p) => now.getTime() - Date.parse(p.exDate) < 400 * 86_400_000);
   return {
     years,
-    soFar: of(current),
+    soFar,
+    never: !soFar.count && !years.some((y) => y.total > 0) && !lately,
     growth,
     cuts: years.filter((y) => y.cut).map((y) => y.year),
     recentFall: recentFall(paid, now),
@@ -112,7 +118,7 @@ export function dividendRecord(entry: MarketEntry | undefined, now = new Date())
 export type Verdict = 'falling' | 'cut' | 'steady' | 'short' | 'none';
 
 export function verdict(r: DividendRecord): Verdict {
-  if (!r.soFar.count && !r.years.some((y) => y.total > 0)) return 'none';
+  if (r.never) return 'none';
   const last = r.years[r.years.length - 1];
   if (r.recentFall !== undefined || last?.cut) return 'falling';
   if (r.cuts.length) return 'cut';

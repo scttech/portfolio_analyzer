@@ -1,9 +1,8 @@
 import { Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
 import { useState } from 'react';
-import { loadApiKey, loadMassiveKey, storeApiKey, storeMassiveKey } from '../lib/apiKey';
+import { loadApiKey, loadMassiveKey } from '../lib/apiKey';
 import { afterMassive } from '../lib/massive';
-import KeyField from './KeyField';
 import { countRequests, loadCache, plan, refresh, type MarketCache } from '../lib/market';
 import { DAILY_LIMIT, usage } from '../lib/usage';
 import type { Holding } from '../lib/types';
@@ -12,11 +11,12 @@ import { failureMessage, lookupSession, requestBudget, STORAGE_FULL } from '../l
 interface Props {
   holdings: Holding[];
   onData: (cache: MarketCache) => void;
+  onSettings: () => void;
 }
 
-export default function MarketData({ holdings, onData }: Props) {
-  const [{ key, fromEnv }, setKey] = useState(loadApiKey);
-  const [massive, setMassive] = useState(loadMassiveKey);
+export default function MarketData({ holdings, onData, onSettings }: Props) {
+  const { key } = loadApiKey();
+  const massive = loadMassiveKey();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -86,35 +86,20 @@ export default function MarketData({ holdings, onData }: Props) {
             </Text>
           </Group>
         )}
-        <KeyField
-          name="Massive"
-          hint="Prices and dividends for most symbols, quickly."
-          url="https://massive.com/"
-          saved={massive}
-          disabled={busy}
-          onSave={(value) => {
-            storeMassiveKey(value);
-            setMassive(loadMassiveKey());
-          }}
-        />
-        <KeyField
-          name="Alpha Vantage"
-          hint="Fund holdings, fees, returns and mutual funds. 25 requests a day."
-          url="https://www.alphavantage.co/support/#api-key"
-          saved={{ key, fromEnv }}
-          disabled={busy}
-          onSave={(value) => {
-            storeApiKey(value);
-            setKey(loadApiKey());
-          }}
-        />
+        {!key && !massive.key && (
+          <Group>
+            <Text size="sm">Looking these up needs a free API key.</Text>
+            <Button variant="default" onClick={onSettings}>
+              Add a key in Settings
+            </Button>
+          </Group>
+        )}
       </Stack>
       <Text role="status" mt="sm">
         {message}
       </Text>
       <Text size="sm" c="dimmed">
-        Keys are saved in this browser only and are left out of backups. Values you type yourself are not overwritten;
-        clear a field to let the lookup fill it. Annual dividend is the total for the past 12 months. Massive marks
+        Values you type yourself are not overwritten; clear a field to let the lookup fill it. Annual dividend is the total for the past 12 months. Massive marks
         one-time payments, which are left out; Alpha Vantage does not. Importing a newer broker file also updates
         prices, at no cost.
       </Text>

@@ -40,7 +40,7 @@ function fallFromHigh(entry: MarketEntry, now: Date) {
 /** Undefined without history, or for something that has never paid. */
 export function safety(entry: MarketEntry | undefined, price: number | undefined, now = new Date()): Safety | undefined {
   const record = dividendRecord(entry, now);
-  if (!record || (!record.soFar.count && !record.years.some((y) => y.total > 0))) return undefined;
+  if (!record || record.never) return undefined;
 
   const warnings: string[] = [];
   const concerns: string[] = [];

@@ -53,7 +53,7 @@ export default function PlanDividends({ symbols, cache, onCache }: Props) {
             No dividend history for {missing.join(', ')}.{' '}
             {key
               ? requests > 0 && `About ${requests} Alpha Vantage ${requests === 1 ? 'request' : 'requests'}; ${remaining} left today.`
-              : !massive && 'Save an API key on the Portfolio tab to look it up.'}
+              : !massive && 'Save an API key in Settings to look it up.'}
           </Text>
         </Group>
       )}

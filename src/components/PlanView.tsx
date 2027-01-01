@@ -6,7 +6,7 @@ import { ACCOUNT_TYPES, TAX_NOTES, withAccount } from '../lib/accounts';
 import DividendCheck from './DividendCheck';
 import PlanDividends from './PlanDividends';
 import { ACCOUNTS, blendedYield, capitalFor, currentMix, deposit, GOALS, HORIZONS, ownMix, RISKS, roundTo100, suggest, targetMix, type Mix, type Profile } from '../lib/allocation';
-import { ASSUMED_YIELD, CATEGORIES, CATEGORY_KEYS, categoryOf, examplesFor, type Category } from '../lib/categories';
+import { ASSUMED_YIELD, CATEGORIES, CATEGORY_KEYS, categoryOf, examplesFor, PROVIDER_OPTIONS, providerNote, type Category } from '../lib/categories';
 import { isStock, swapStocks } from '../lib/funds';
 import { mergeCaches, type MarketCache } from '../lib/market';
 import { known } from '../lib/newMoney';
@@ -110,17 +110,14 @@ export default function PlanView({ profile, portfolio, allHoldings, cache: saved
             </Radio.Group>
             ),
           )}
-          <Radio.Group
+          <NativeSelect
             label="Which funds should the examples favor?"
+            maw={260}
             value={provider}
             // Switching starts again from that list's first choices.
-            onChange={(v) => set({ provider: v as Profile['provider'], picks: undefined })}
-          >
-            <Group mt={6}>
-              <Radio value="any" label="Any provider" />
-              <Radio value="fidelity" label="Fidelity ETFs" />
-            </Group>
-          </Radio.Group>
+            onChange={(e) => set({ provider: e.currentTarget.value as Profile['provider'], picks: undefined })}
+            data={PROVIDER_OPTIONS}
+          />
           <Radio.Group
             label="How should a potential portfolio be built?"
             value={profile.approach ?? 'replace'}
@@ -299,8 +296,7 @@ export default function PlanView({ profile, portfolio, allHoldings, cache: saved
             </Box>
             <Text size="sm" c="dimmed" mt="xs">
               Example funds are common starting points, not recommendations. Check their costs and holdings yourself.
-              {provider === 'fidelity' &&
-                ' FELC, FENI and FBND are actively managed and can cost more than index funds. Fidelity has no total US market ETF.'}
+              {providerNote(provider) && ` ${providerNote(provider)}`}
               {current.unassigned > 0 && ` ${money(current.unassigned)} in holdings without a category is left out of "now".`}
               {current.unpriced > 0 && ` Holdings without a price are left out: ${current.unpriced}.`}
               {' '}The dividend check under each fund looks at past payments and prices; no signal does not mean a

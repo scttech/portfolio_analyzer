@@ -5,6 +5,7 @@ import { loadCache } from '../lib/market';
 import { defaultOutside, lookupOutside, OUTSIDE_CHOICES, outsideHoldings, pendingLookups } from '../lib/outsideFunds';
 import { safety } from '../lib/safety';
 import { allocate, missingData, PREFERENCES, suggestAdds, type Preference } from '../lib/suggestAdds';
+import type { Provider } from '../lib/categories';
 import type { Holding } from '../lib/types';
 import { usage } from '../lib/usage';
 import { lines } from '../lib/whatIf';
@@ -13,7 +14,7 @@ interface Props {
   holdings: Holding[];
   /** Every portfolio's holdings, for prices already known. */
   allHoldings: Holding[];
-  provider?: 'any' | 'fidelity';
+  provider?: Provider;
   /** The target yield field's contents, in percent. It is the same field as the one at the top. */
   targetText: number | string;
   onTarget: (v: number | string) => void;
@@ -250,7 +251,7 @@ export default function SuggestAdds({ holdings, allHoldings, provider, targetTex
           {extra.waiting.length > 0 && (
             <Text size="sm" mb="xs">
               Not considered for lack of a saved price and dividend: {names(extra.waiting)}.
-              {!lookup.pending.length && ' Looking them up needs an API key, saved on the Portfolio tab.'}
+              {!lookup.pending.length && ' Looking them up needs an API key, saved in Settings.'}
             </Text>
           )}
           {lookup.pending.length > 0 && (

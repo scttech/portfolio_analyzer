@@ -250,7 +250,7 @@ export default function AddMoney({ profile, holdings, allHoldings, onCreate }: P
                   ? requests > 0 && `About ${requests} Alpha Vantage ${requests === 1 ? 'request' : 'requests'}; ${remaining} left today.`
                   : massive
                     ? noPayout.length > 0 && 'Payout ratios need an Alpha Vantage key.'
-                    : 'Save an API key on the Portfolio tab to look them up.'}
+                    : 'Save an API key in Settings to look them up.'}
               </Text>
             </Group>
           )}

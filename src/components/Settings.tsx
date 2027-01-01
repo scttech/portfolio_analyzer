@@ -1,4 +1,5 @@
-import { Checkbox, Divider, NativeSelect, NumberInput, Stack, Text, Title } from '@mantine/core';
+import { Button, Checkbox, Divider, NativeSelect, NumberInput, Stack, Text, Title } from '@mantine/core';
+import { IconRoute } from '@tabler/icons-react';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Profile } from '../lib/allocation';
 import { PROVIDER_OPTIONS } from '../lib/categories';
@@ -17,6 +18,7 @@ interface Props {
   lastBackup?: string;
   onDownload: () => void;
   onRestore: (d: AppData) => void;
+  onTour: () => void;
 }
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
@@ -29,13 +31,25 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 );
 
 /** Everything about the app itself rather than a portfolio. */
-export default function Settings({ profile, onProfile, lastBackup, onDownload, onRestore }: Props) {
+export default function Settings({ profile, onProfile, lastBackup, onDownload, onRestore, onTour }: Props) {
   const [auto, setAuto] = useState(autoFetch);
   // Taking a key away halfway through a lookup would only confuse it.
   const looking = useSyncExternalStore(subscribe, jobState).running;
 
   return (
     <Stack gap="lg">
+      <Section title="Getting started">
+        <div>
+          <Button variant="light" leftSection={<IconRoute size={16} />} onClick={onTour}>
+            Take the tour
+          </Button>
+        </div>
+        <Text size="sm" c="dimmed">
+          A walk through the app with an example portfolio. Yours is not changed.
+        </Text>
+      </Section>
+      <Divider />
+
       <Section title="Appearance">
         <div>
           <ThemeToggle />

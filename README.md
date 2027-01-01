@@ -139,6 +139,8 @@ Mutual funds are not covered. Two years may not include a serious crash.
 
 The **Settings** button at the top right holds the light or dark theme, your API keys, your monthly income goal, a preferred fund family (Fidelity, Vanguard, Schwab, iShares or SPDR) for the example funds, whether to fetch data by itself, and backups.
 
+**Take the tour**, also in Settings, walks through the app with hand-drawn notes, using an example portfolio that is never saved. While nothing has been entered, the app also offers it at the top of the page.
+
 ## Backups
 
 Data lives only in the browser. The app asks you to download a backup when you have none, or after you change

@@ -1,0 +1,24 @@
+.tour { --ink: #1e3a8a; --halo: var(--mantine-color-body); position: fixed; inset: 0; z-index: 150; pointer-events: none; font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive; }
+:root[data-mantine-color-scheme='dark'] .tour { --ink: #93b4ff; }
+.tour svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tour .tour-wash { fill: var(--halo); fill-opacity: 0.6; stroke: none; animation: none; }
+.tour path:not(.tour-wash) { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: tour-draw 0.5s ease-out var(--delay, 0s) forwards; }
+.tour-note { position: absolute; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.6rem; line-height: 1.05; text-align: center; color: var(--ink); transform: rotate(-1.5deg); opacity: 0; animation: tour-fade 0.4s ease-out var(--delay, 0s) forwards; }
+.tour-note span { background: var(--halo); box-shadow: 0 0 8px 6px var(--halo); border-radius: 8px; }
+.tour-card { position: absolute; right: 16px; bottom: 16px; width: min(22rem, calc(100vw - 32px)); max-height: 42vh; overflow: auto; display: flex; flex-direction: column; gap: 0.4rem; padding: 0.9rem 1.2rem; pointer-events: auto; font-size: 1.3rem; line-height: 1.15; color: #292524; background: #fffbe8 repeating-linear-gradient(transparent 0 1.45rem, rgb(30 58 138 / 0.08) 1.45rem calc(1.45rem + 1px)); border: 1px solid #e7dfae; border-radius: 4px; box-shadow: 2px 3px 12px rgb(0 0 0 / 0.3); }
+.tour-card.left { right: auto; left: 16px; }
+.tour-card.top { bottom: auto; top: 16px; }
+.tour-card h2 { margin: 0; font-size: 1.9rem; line-height: 1; color: #1e3a8a; }
+.tour-card p { margin: 0; }
+.tour-card button { font: inherit; cursor: pointer; border: 1px solid #c9c08a; border-radius: 4px; background: #fff; color: #292524; padding: 0.1rem 0.8rem; }
+.tour-card button:disabled { opacity: 0.4; cursor: default; }
+.tour-card .primary { background: #1e3a8a; border-color: #1e3a8a; color: #fff; }
+.tour-row { display: flex; align-items: center; justify-content: space-between; }
+.tour-count { color: #78716c; font-size: 1.1rem; }
+.tour-card .tour-close { border: 0; background: none; }
+@keyframes tour-draw { to { stroke-dashoffset: 0; } }
+@keyframes tour-fade { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tour path:not(.tour-wash) { animation: none; stroke-dashoffset: 0; }
+  .tour-note { animation: none; opacity: 1; }
+}

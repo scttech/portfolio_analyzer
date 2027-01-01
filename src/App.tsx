@@ -1,7 +1,7 @@
 import { Alert, Button, Container, Drawer, Group, NativeSelect, Paper, SegmentedControl, Stack, Tabs, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { IconCopy, IconDownload, IconPencil, IconPlus, IconSettings, IconTrash } from '@tabler/icons-react';
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AllHoldings, ByAccount } from './components/AllAccounts';
 import BackupReminder from './components/BackupReminder';
 import Compare from './components/Compare';
@@ -19,6 +19,7 @@ import { askName } from './components/NameForm';
 import PlanView from './components/PlanView';
 import Settings from './components/Settings';
 import Summary from './components/Summary';
+import TourOffer, { tourAnswered } from './components/TourOffer';
 import YieldWhatIf from './components/YieldWhatIf';
 import { ACCOUNT_TYPES, isAccountType } from './lib/accounts';
 import { keysVersion, subscribeKeys } from './lib/apiKey';
@@ -35,7 +36,8 @@ import { csvFilename, portfolioCsv } from './lib/exportCsv';
 import { applyPurchases, type Purchase } from './lib/newMoney';
 import { applyMarket, applyToPortfolios, loadCache, sizeToTarget, type MarketCache } from './lib/market';
 import { loadData, parseData, saveData, STORAGE_KEY } from './lib/storage';
-import type { Holding, Portfolio, PortfolioKind } from './lib/types';
+import { exampleData, STEPS } from './lib/tour';
+import type { AppData, Holding, Portfolio, PortfolioKind } from './lib/types';
 
 // The chart library is large, so it loads only when a chart view is opened.
 const Projections = lazy(() => import('./components/Projections'));
@@ -46,6 +48,8 @@ const Exposure = lazy(() => import('./components/Exposure'));
 const AddMoney = lazy(() => import('./components/AddMoney'));
 const Risk = lazy(() => import('./components/Risk'));
 const IncomeHistory = lazy(() => import('./components/IncomeHistory'));
+// Brings a handwriting font with it, so it loads only when asked for.
+const Tour = lazy(() => import('./components/Tour'));
 
 /** Today where you are, as YYYY-MM-DD. */
 const localDate = () => new Date().toLocaleDateString('en-CA');
@@ -62,7 +66,19 @@ function View({ value, retryOn, children }: { value: string; retryOn: unknown[];
 }
 
 export default function App() {
-  const [data, setData] = useState(initial.data);
+  const [saved, setSaved] = useState(initial.data);
+  // While the tour runs, an example stands in for your data and nothing is saved.
+  const [tour, setTour] = useState<{ step: number; data: AppData; back: { tab: string | null; activeId: string } }>();
+  const data = tour?.data ?? saved;
+  const touring = !!tour;
+  const setData = useCallback(
+    (change: AppData | ((d: AppData) => AppData)) => {
+      const apply = (d: AppData) => (typeof change === 'function' ? change(d) : change);
+      if (touring) setTour((t) => t && { ...t, data: apply(t.data) });
+      else setSaved(apply);
+    },
+    [touring],
+  );
   const [activeId, setActiveId] = useState(data.portfolios[0]?.id);
   // Start on the overview once there is something to summarize.
   const [tab, setTab] = useState<string | null>(data.portfolios[0]?.holdings.length ? 'overview' : 'portfolio');
@@ -83,18 +99,39 @@ export default function App() {
 
   // Keep this month's entry in each current portfolio's history up to date.
   useEffect(() => {
-    setData((d) => recordHistory(d, localDate()));
-  }, [data]);
+    setSaved((d) => recordHistory(d, localDate()));
+  }, [saved]);
 
   // Put lookups made by "Fetch everything" onto the holdings as they arrive.
   useEffect(() => {
-    if (fetched) setData((d) => ({ ...d, portfolios: applyToPortfolios(d.portfolios, loadCache()) }));
+    if (fetched) setSaved((d) => ({ ...d, portfolios: applyToPortfolios(d.portfolios, loadCache()) }));
   }, [fetched]);
 
   // Only when you asked for it on the Data view.
   useEffect(() => {
     if (autoFetch()) fetchAll(items(initial.data.portfolios));
   }, []);
+
+  function startTour() {
+    tourAnswered();
+    setSettings(false);
+    setTour({ step: 0, data: exampleData(), back: { tab, activeId } });
+    setActiveId('tour');
+    setTab(STEPS[0].tab);
+  }
+
+  const showStep = useCallback((step: number) => {
+    setTour((t) => t && { ...t, step });
+    setTab(STEPS[step].tab);
+  }, []);
+
+  const endTour = useCallback(() => {
+    if (!tour) return;
+    setTab(tour.back.tab);
+    setActiveId(tour.back.activeId);
+    setTour(undefined);
+    window.scrollTo({ top: 0 });
+  }, [tour]);
 
   function remember(record: BackupRecord) {
     saveBackupRecord(record);
@@ -107,23 +144,23 @@ export default function App() {
   }
 
   useEffect(() => {
-    const error = saveData(data);
+    const error = saveData(saved);
     if (error) setWarning(error);
-  }, [data]);
+  }, [saved]);
 
   // Keep two open tabs from overwriting each other.
   useEffect(() => {
     const sync = (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY || !e.newValue || e.newValue === JSON.stringify(data)) return;
+      if (e.key !== STORAGE_KEY || !e.newValue || e.newValue === JSON.stringify(saved)) return;
       try {
-        setData(parseData(e.newValue));
+        setSaved(parseData(e.newValue));
       } catch {
         /* ignore an unreadable write from elsewhere */
       }
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, [data]);
+  }, [saved]);
 
   // Falls back to the first portfolio once there are no longer two accounts to add up.
   const all = combine(data.portfolios);
@@ -226,7 +263,9 @@ export default function App() {
   const retryOn = [data, active?.id, tab];
 
   return (
-    <Container size="lg" py="lg">
+    <>
+    {/* Nothing under the tour can be clicked or typed into; the page still scrolls. */}
+    <Container size="lg" py="lg" inert={touring} pb={touring ? '50vh' : undefined}>
       <Stack gap="lg">
         <Group justify="space-between" component="header">
           <Group gap="xs">
@@ -235,16 +274,17 @@ export default function App() {
               Portfolio Analyzer
             </Title>
           </Group>
-          <Button variant="default" onClick={() => setSettings(true)} leftSection={<IconSettings size={16} />}>
+          <Button variant="default" data-tour="settings" onClick={() => setSettings(true)} leftSection={<IconSettings size={16} />}>
             Settings
           </Button>
         </Group>
 
         <Disclaimer />
-        <BackupReminder due={backupDue(data, backup)} onDownload={backUp} onLater={() => remember(snoozed(backup))} />
+        {!touring && saved.portfolios.every((p) => !p.holdings.length) && <TourOffer onTour={startTour} />}
+        <BackupReminder due={touring ? undefined : backupDue(data, backup)} onDownload={backUp} onLater={() => remember(snoozed(backup))} />
         {warning && <Alert color="red">{warning}</Alert>}
 
-        <Paper p="md">
+        <Paper p="md" data-tour="picker">
           <Group align="flex-end">
             {active && (
               <NativeSelect
@@ -319,6 +359,7 @@ export default function App() {
         </Paper>
 
         <SegmentedControl
+          data-tour="sections"
           fullWidth
           aria-label="Section"
           value={group.name}
@@ -525,6 +566,7 @@ export default function App() {
       <Drawer opened={settings} onClose={() => setSettings(false)} title="Settings" position="right" size="md" closeButtonProps={{ 'aria-label': 'Close settings' }}>
         <ErrorBoundary>
           <Settings
+            onTour={startTour}
             profile={data.profile ?? {}}
             onProfile={(profile) => setData((d) => ({ ...d, profile }))}
             lastBackup={backup.at}
@@ -538,5 +580,11 @@ export default function App() {
         </ErrorBoundary>
       </Drawer>
     </Container>
+    {tour && (
+      <Suspense fallback={null}>
+        <Tour step={tour.step} onStep={showStep} onEnd={endTour} />
+      </Suspense>
+    )}
+    </>
   );
 }

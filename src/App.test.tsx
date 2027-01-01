@@ -271,3 +271,50 @@ describe("settings", () => {
     expect((screen.getByRole("radio", { name: "Dark theme" }) as HTMLInputElement).checked).toBe(true);
   });
 });
+
+describe("the tour", () => {
+  it("runs on an example and leaves your data and place as they were", async () => {
+    const { user } = await open("Holdings", "Portfolio");
+    const before = localStorage.getItem(STORAGE_KEY);
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(await screen.findByRole("button", { name: "Take the tour" }));
+    await screen.findByText("Step 1 of 10");
+    expect(screen.getByRole("combobox", { name: "Portfolio" }).textContent).toContain("Example portfolio");
+    expect(screen.queryByText("You have no backup yet")).toBeNull();
+    for (let i = 2; i <= 10; i++) {
+      await user.click(screen.getByRole("button", { name: "Next →" }));
+      await screen.findByText(`Step ${i} of 10`);
+    }
+    await user.click(screen.getByRole("button", { name: "Finish" }));
+    expect(screen.queryByText("Step 10 of 10")).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Portfolio" }).textContent).not.toContain("Example");
+    expect(screen.getByRole("tab", { name: "Portfolio" }).getAttribute("aria-selected")).toBe("true");
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(before);
+  });
+});
+
+describe("the tour offer", () => {
+  const empty: AppData = { version: 1, portfolios: [{ ...data.portfolios[0], holdings: [] }] };
+  const offer = () => screen.queryByText("New here? Take the tour");
+
+  it("appears while nothing is entered, and not again once the tour is taken", async () => {
+    const { user } = await open("Holdings", "Portfolio", empty);
+    await user.click(screen.getByRole("button", { name: "Start the tour" }));
+    await screen.findByText("Step 1 of 10");
+    expect(offer()).toBeNull();
+    await user.click(screen.getByRole("button", { name: "End the tour" }));
+    expect(offer()).toBeNull();
+  });
+
+  it("can be turned down", async () => {
+    const { user } = await open("Holdings", "Portfolio", empty);
+    await user.click(screen.getByRole("button", { name: "No thanks" }));
+    expect(offer()).toBeNull();
+    expect(localStorage.getItem("portfolio-analyzer:tour-offer")).toBe("answered");
+  });
+
+  it("stays away once there are holdings", async () => {
+    await open("Holdings", "Portfolio");
+    expect(offer()).toBeNull();
+  });
+});

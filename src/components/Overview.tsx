@@ -92,7 +92,7 @@ export default function Overview({ holdings, profile, account, onOpen }: Props) 
       </Paper>
 
       <Paper>
-        <Title order={2} size="h3" mb="xs">
+        <Title order={2} size="h3" mb="xs" data-tour="checks">
           {attention ? `${attention} ${attention === 1 ? 'thing' : 'things'} to look at` : 'Checks'}
         </Title>
         <Text size="sm" c="dimmed" mb="md">

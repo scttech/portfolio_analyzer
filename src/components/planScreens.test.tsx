@@ -140,6 +140,23 @@ describe('overview', () => {
     expect(pageText()).toContain('Fund fees: about $1.00 a year for the funds checked so far.');
   });
 
+  it('shows the asset allocation in the five brokerage classes', async () => {
+    setup([
+      holding('VTI', 10, 100, 2), // domestic
+      holding('VXUS', 4, 100, 2), // foreign
+      holding('BND', 2.4, 100, 2), // bonds
+      holding('SPAXX', 160, 1, 0.04, { cash: true }), // short term
+      holding('ODD', 1, 200, 0, { stock: true }), // no category: other
+    ]);
+    const list = await screen.findByRole('list', { name: 'Asset allocation' }, { timeout: 10_000 });
+    expect(list.textContent).toContain('Domestic stock 50.0%');
+    expect(list.textContent).toContain('Foreign stock 20.0%');
+    expect(list.textContent).toContain('Bonds 12.0%');
+    expect(list.textContent).toContain('Short term 8.0%');
+    expect(list.textContent).toContain('Other 10.0%');
+    expect(pageText()).toContain('1 now');
+  });
+
   it('lists what to look at first, each opening its view', async () => {
     const cache: MarketCache = {
       LOSS: { payments: [{ exDate: daysAgo(30), amount: 1 }], adjusted: true, longHistory: true, earnings: { eps: -1, dividend: 1 } },

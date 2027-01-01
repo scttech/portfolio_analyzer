@@ -1,4 +1,5 @@
 import { Alert, Badge, Button, Group, Paper, Progress, Stack, Text, Title } from '@mantine/core';
+import { lazy, Suspense } from 'react';
 import { money } from '../format';
 import type { AccountType } from '../lib/accounts';
 import type { Profile } from '../lib/allocation';
@@ -6,6 +7,8 @@ import { loadCache } from '../lib/market';
 import { overview, type Check, type Status } from '../lib/overview';
 import type { Holding } from '../lib/types';
 import Summary from './Summary';
+
+const AssetAllocation = lazy(() => import('./AssetAllocation'));
 
 interface Props {
   holdings: Holding[];
@@ -52,6 +55,15 @@ export default function Overview({ holdings, profile, account, onOpen }: Props) 
   return (
     <Stack gap="lg">
       <Summary summary={summary} account={account} />
+
+      <Paper>
+        <Title order={2} size="h3" mb="xs">
+          Asset allocation
+        </Title>
+        <Suspense fallback={<Text size="sm">Loading chart…</Text>}>
+          <AssetAllocation holdings={holdings} />
+        </Suspense>
+      </Paper>
 
       <Paper>
         <Title order={2} size="h3" mb="xs">

@@ -1,0 +1,50 @@
+import { categoryOf, type Category } from './categories';
+import type { Holding } from './types';
+
+/** The five classes brokerages such as Fidelity report in their asset mix. */
+export const ASSET_CLASSES = {
+  domestic: 'Domestic stock',
+  foreign: 'Foreign stock',
+  bonds: 'Bonds',
+  short: 'Short term',
+  other: 'Other',
+} as const;
+
+export type AssetClass = keyof typeof ASSET_CLASSES;
+export const ASSET_CLASS_KEYS = Object.keys(ASSET_CLASSES) as AssetClass[];
+
+/** Real estate funds hold US stocks, so they count as domestic stock. */
+const FROM_CATEGORY: Record<Category, AssetClass> = {
+  us: 'domestic',
+  dividend: 'domestic',
+  reit: 'domestic',
+  intl: 'foreign',
+  bonds: 'bonds',
+  cash: 'short',
+};
+
+export const assetClassOf = (category: Category): AssetClass => FROM_CATEGORY[category];
+
+/**
+ * Dollars and percentages in each asset class. Each holding counts whole under its one category; a holding
+ * with no category counts as Other. Holdings without a price are left out and counted in `unpriced`.
+ */
+export function assetAllocation(holdings: Holding[]) {
+  const values = Object.fromEntries(ASSET_CLASS_KEYS.map((k) => [k, 0])) as Record<AssetClass, number>;
+  let total = 0;
+  let unpriced = 0;
+  let uncategorized = 0;
+  for (const h of holdings) {
+    if (h.price === undefined) {
+      unpriced++;
+      continue;
+    }
+    const value = h.shares * h.price;
+    const category = categoryOf(h);
+    if (!category) uncategorized++;
+    values[category ? FROM_CATEGORY[category] : 'other'] += value;
+    total += value;
+  }
+  const percents = Object.fromEntries(ASSET_CLASS_KEYS.map((k) => [k, total > 0 ? (values[k] / total) * 100 : 0])) as Record<AssetClass, number>;
+  return { values, percents, total, unpriced, uncategorized };
+}

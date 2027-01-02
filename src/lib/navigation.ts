@@ -9,6 +9,7 @@ export const GROUPS: Group[] = [
       ['portfolio', 'Portfolio'],
       ['gains', 'Gain and loss'],
       ['exposure', 'What you own'],
+      ['categories', 'Categories'],
       ['data', 'Data'],
     ],
   },

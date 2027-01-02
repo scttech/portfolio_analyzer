@@ -28,6 +28,8 @@ function isHolding(v: unknown): v is Holding {
     optionalNumber(v.annualDividend) &&
     optionalBoolean(v.cash) &&
     optionalBoolean(v.stock) &&
+    optionalBoolean(v.foundStock) &&
+    (v.found === undefined || CATEGORY_KEYS.some((k) => k === v.found)) &&
     optionalNumber(v.targetAmount) &&
     (v.category === undefined || CATEGORY_KEYS.some((k) => k === v.category)) &&
     optionalBoolean(v.priceManual) &&

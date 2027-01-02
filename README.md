@@ -54,6 +54,21 @@ its past-year high (needs history from the Risk tab), dividends lower than five 
 ratio. Payout ratios are fetched for individual stocks only, one Alpha Vantage request each, reused for 30 days.
 Debt and cash flow are not checked.
 
+## Categories
+
+Each holding's category (US stocks, international, bonds and so on) drives the asset allocation, the plan and the
+stress test. It is taken, in order, from:
+
+1. what you choose,
+2. the built-in list of common funds,
+3. a lookup: Massive's kind of security and industry code, and the country and sector Alpha Vantage reports,
+4. your "Holdings with no category" setting. Unless you change it, individual stocks count as US stocks
+   (international for depositary receipts) and unrecognized funds are left out.
+
+The Categories tab under Holdings shows where each one came from and lists those still to review. **Look up
+categories** asks Massive about one symbol per request, five a minute; Fetch everything does it too. A fund is
+classified from its name, which does not always say what it holds, so check them.
+
 ## What you own and fees
 
 The What you own tab adds up the companies inside your funds with the stocks you hold directly, lists funds that

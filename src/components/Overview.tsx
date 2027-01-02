@@ -14,7 +14,7 @@ interface Props {
   holdings: Holding[];
   profile: Profile;
   account?: AccountType;
-  onOpen: (tab: Check['tab']) => void;
+  onOpen: (tab: Check['tab'] | 'categories') => void;
 }
 
 const STATUS: Record<Status, { label: string; color: string }> = {
@@ -61,7 +61,7 @@ export default function Overview({ holdings, profile, account, onOpen }: Props) 
           Asset allocation
         </Title>
         <Suspense fallback={<Text size="sm">Loading chart…</Text>}>
-          <AssetAllocation holdings={holdings} />
+          <AssetAllocation holdings={holdings} onReview={() => onOpen('categories')} />
         </Suspense>
       </Paper>
 

@@ -92,7 +92,62 @@ export const ASSUMED_YIELD: Record<Category, number> = {
   cash: 3.5,
 };
 
-/** The user's choice, else what is known about the symbol. */
-export function categoryOf(h: { symbol: string; cash?: boolean; category?: Category }): Category | undefined {
-  return h.category ?? (h.cash ? 'cash' : EXAMPLES_BY_SYMBOL.get(h.symbol));
+const FUND_NAME = /\b(etf|etn|fund|fd|ishares|vanguard|spdr|proshares|wisdomtree|vaneck|global x)\b/i;
+
+/** How brokers mark the US-traded shares of a company based elsewhere. */
+const FOREIGN_SHARES = /\b(adr|adrs|ads)\b/i;
+
+interface Classed {
+  symbol: string;
+  name?: string;
+  cash?: boolean;
+  category?: Category;
+  stock?: boolean;
+  found?: Category;
+  foundStock?: boolean;
+  /** Not looked at; allowed so a whole holding can be passed in. */
+  id?: string;
+  shares?: number;
 }
+
+/** Your answer, else what a lookup found, else a guess: anything not recognizably a fund or cash. */
+export function isStock(h: Classed) {
+  const known = h.stock ?? h.foundStock;
+  if (known !== undefined) return known;
+  // Five-letter symbols ending in X are mutual funds.
+  return !(h.cash || isKnownFund(h.symbol) || /^[A-Z]{4}X$/.test(h.symbol) || FUND_NAME.test(h.name ?? ''));
+}
+
+/**
+ * What to do with a holding nothing else classifies. "auto" counts individual stocks as US stocks, or
+ * international for depositary receipts, and leaves funds alone; "none" leaves everything alone.
+ */
+export type NoCategory = 'auto' | 'none' | Category;
+
+export const NO_CATEGORY_OPTIONS: { value: NoCategory; label: string }[] = [
+  { value: 'auto', label: 'Count stocks as stock, leave funds out' },
+  { value: 'none', label: 'Leave them all uncategorized' },
+  ...CATEGORY_KEYS.map((k) => ({ value: k, label: `Count them as ${CATEGORIES[k]}` })),
+];
+
+// Set by the app from your saved preference before it draws anything.
+let noCategory: NoCategory = 'auto';
+export function setNoCategory(rule: NoCategory | undefined) {
+  noCategory = NO_CATEGORY_OPTIONS.some((o) => o.value === rule) ? rule! : 'auto';
+}
+
+export type CategorySource = 'you' | 'cash' | 'list' | 'lookup' | 'setting' | 'none';
+
+export function categorize(h: Classed): { category?: Category; source: CategorySource } {
+  if (h.category) return { category: h.category, source: 'you' };
+  if (h.cash) return { category: 'cash', source: 'cash' };
+  const listed = EXAMPLES_BY_SYMBOL.get(h.symbol);
+  if (listed) return { category: listed, source: 'list' };
+  if (h.found) return { category: h.found, source: 'lookup' };
+  if (noCategory === 'auto') {
+    if (isStock(h)) return { category: FOREIGN_SHARES.test(h.name ?? '') ? 'intl' : 'us', source: 'setting' };
+  } else if (noCategory !== 'none') return { category: noCategory, source: 'setting' };
+  return { source: 'none' };
+}
+
+export const categoryOf = (h: Classed): Category | undefined => categorize(h).category;

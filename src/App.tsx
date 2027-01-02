@@ -4,6 +4,7 @@ import { IconCopy, IconDownload, IconPencil, IconPlus, IconSettings, IconTrash }
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AllHoldings, ByAccount } from './components/AllAccounts';
 import BackupReminder from './components/BackupReminder';
+import Categories from './components/Categories';
 import Compare from './components/Compare';
 import CsvImport from './components/CsvImport';
 import DataStatus from './components/DataStatus';
@@ -26,7 +27,7 @@ import { keysVersion, subscribeKeys } from './lib/apiKey';
 import { isMoneyMarket } from './lib/cash';
 import { recordHistory, removeMonth } from './lib/history';
 import { addHoldings, newId, newPortfolio, prepareImport, summarize } from './lib/portfolio';
-import type { Category } from './lib/categories';
+import { setNoCategory, type Category } from './lib/categories';
 import { ALL_ID, combine } from './lib/combine';
 import { download } from './lib/download';
 import { autoFetch, fetchAll, fetchState, items, subscribeFetch } from './lib/fetchAll';
@@ -70,6 +71,8 @@ export default function App() {
   // While the tour runs, an example stands in for your data and nothing is saved.
   const [tour, setTour] = useState<{ step: number; data: AppData; back: { tab: string | null; activeId: string } }>();
   const data = tour?.data ?? saved;
+  // Before anything below works out what a holding is.
+  setNoCategory(data.profile?.noCategory);
   const touring = !!tour;
   const setData = useCallback(
     (change: AppData | ((d: AppData) => AppData)) => {
@@ -378,6 +381,16 @@ export default function App() {
             </Tabs.List>
           )}
           <View retryOn={retryOn} value="data">{tab === 'data' && <DataStatus portfolios={data.portfolios} />}</View>
+          <View retryOn={retryOn} value="categories">
+            {tab === 'categories' && active && (
+              <Categories
+                key={active.id}
+                holdings={active.holdings}
+                onCategory={(symbol, category) => setOnSymbol(symbol, { category })}
+                onSettings={() => setSettings(true)}
+              />
+            )}
+          </View>
           <View retryOn={retryOn} value="overview">
             {/* Mounted only when open, so it reads the latest saved lookups. */}
             {tab === 'overview' && active && (

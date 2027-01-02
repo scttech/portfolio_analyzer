@@ -1,15 +1,8 @@
 import { currentMix, deposit, type Mix } from './allocation';
-import { isKnownFund } from './categories';
+import { isStock } from './categories';
 import type { Holding } from './types';
 
-const FUND_NAME = /\b(etf|etn|fund|fd|ishares|vanguard|spdr|proshares|wisdomtree|vaneck|global x)\b/i;
-
-/** A guess, which the user can correct: anything not recognizably a fund or cash. */
-export function isStock(h: Holding) {
-  if (h.stock !== undefined) return h.stock;
-  // Five-letter symbols ending in X are mutual funds.
-  return !(h.cash || isKnownFund(h.symbol) || /^[A-Z]{4}X$/.test(h.symbol) || FUND_NAME.test(h.name ?? ''));
-}
+export { isStock };
 
 /** Keeps funds and cash, and spreads the value of individual stocks (plus new cash) toward the target mix. */
 export function swapStocks(holdings: Holding[], mix: Mix, extraCash = 0) {

@@ -28,7 +28,7 @@ describe('portfolio against plan', () => {
   it('classifies known funds and leaves others unassigned', () => {
     const c = currentMix([
       { id: '1', symbol: 'SCHD', shares: 10, price: 10 },
-      { id: '2', symbol: 'ZZZ', shares: 1, price: 50 },
+      { id: '2', symbol: 'ZZZ', shares: 1, price: 50, stock: false },
       { id: '3', symbol: 'VTI', shares: 1 },
     ]);
     expect(c).toMatchObject({ total: 100, unassigned: 50, unpriced: 1 });

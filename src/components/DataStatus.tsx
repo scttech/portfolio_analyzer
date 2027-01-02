@@ -13,6 +13,7 @@ const KINDS: [key: keyof Needs, label: string, use: string][] = [
   ['dividends', 'Dividend history', 'Income, calendar, safety signals'],
   ['profile', 'Fund holdings and fees', 'What you own'],
   ['earnings', 'Payout ratios', 'Stock safety signals'],
+  ['details', 'Categories (Massive)', 'Asset allocation, Plan, Stress test'],
   ['weeks', 'Price history', 'Risk'],
 ];
 const SHOWN = 8;
@@ -29,7 +30,7 @@ export default function DataStatus({ portfolios }: { portfolios: Portfolio[] }) 
   const { remaining } = usage();
 
   const days = requests > remaining ? Math.ceil((requests - remaining) / DAILY_LIMIT) : 0;
-  const minutes = massive ? Math.ceil(missing.weeks.length / 5) : 0;
+  const minutes = massive ? Math.ceil((missing.details.length + missing.weeks.length) / 5) : 0;
   const nothing = !canFetch(list, cache, { alpha: Boolean(key), massive: Boolean(massive) });
   const complete = KINDS.every(([k]) => missing[k].length === 0);
 
@@ -78,7 +79,7 @@ export default function DataStatus({ portfolios }: { portfolios: Portfolio[] }) 
                         key && requests > 0
                           ? `About ${requests} Alpha Vantage ${requests === 1 ? 'request' : 'requests'}; ${remaining} of ${DAILY_LIMIT} left today${days ? `, so ${days} more ${days === 1 ? 'day' : 'days'} after this one` : ''}.`
                           : '',
-                        minutes ? `Price history takes about ${minutes} min.` : '',
+                        minutes ? `Categories and price history from Massive take about ${minutes} min.` : '',
                       ].join(' ')}
               </Text>
             </Group>

@@ -4,11 +4,12 @@ import { LimitError } from './alphaVantage';
 import { loadApiKey, loadMassiveKey } from './apiKey';
 import { dividendSteps, lookupDividends } from './dividendLookup';
 import { DETAIL_TTL_HOURS } from './fundCompare';
+import { isKnownFund } from './categories';
 import { isStock } from './funds';
 import { fetchHistory, needsHistory, stopHistory } from './historyJob';
 import { lookupProfiles } from './lookThrough';
 import { isFresh, loadCache, PRICE_TTL_HOURS, refresh, type MarketCache } from './market';
-import { afterMassive } from './massive';
+import { afterMassive, updateDetails } from './massive';
 import { lookupEarnings, needsEarnings } from './payout';
 import { MARKET } from './portfolioRisk';
 import type { Portfolio } from './types';
@@ -22,6 +23,8 @@ export interface Item {
   paysNothing: boolean;
   /** Some holding of it has no price at all. */
   unpriced: boolean;
+  /** Neither you nor the built-in list has given it a category. */
+  unclassified: boolean;
 }
 
 /** One line per symbol across portfolios: current ones first, then largest first. */
@@ -36,6 +39,7 @@ export function items(portfolios: Portfolio[]): Item[] {
         stock: isStock(h) || Boolean(seen?.stock),
         paysNothing: h.annualDividend === 0 && (seen?.paysNothing ?? true),
         unpriced: h.price === undefined || Boolean(seen?.unpriced),
+        unclassified: (!h.category && !isKnownFund(h.symbol)) || Boolean(seen?.unclassified),
         current: p.kind === 'current' || Boolean(seen?.current),
         value: Math.max(h.shares * (h.price ?? 0), seen?.value ?? 0),
       };
@@ -44,13 +48,17 @@ export function items(portfolios: Portfolio[]): Item[] {
   }
   return [...bySymbol.values()]
     .sort((a, b) => Number(b.current) - Number(a.current) || b.value - a.value)
-    .map(({ symbol, stock, paysNothing, unpriced }) => ({ symbol, stock, paysNothing, unpriced }));
+    .map(({ symbol, stock, paysNothing, unpriced, unclassified }) => ({ symbol, stock, paysNothing, unpriced, unclassified }));
 }
+
+const DETAILS_TTL_HOURS = 24 * 180;
 
 /** The symbols still lacking each kind of data. */
 export function needs(list: Item[], cache: MarketCache, now = new Date()) {
   const symbols = (test: (i: Item) => boolean) => list.filter(test).map((i) => i.symbol);
   return {
+    // What a security is rarely changes, so once is enough for half a year.
+    details: symbols((i) => i.unclassified && !cache[i.symbol]?.massiveMissing && !isFresh(cache[i.symbol]?.detailsFetchedAt, DETAILS_TTL_HOURS, now)),
     price: symbols((i) => !isFresh(cache[i.symbol]?.priceFetchedAt, PRICE_TTL_HOURS, now)),
     dividends: symbols((i) => dividendSteps(cache[i.symbol], now) > 0),
     profile: symbols((i) => !i.stock && !isFresh(cache[i.symbol]?.profileFetchedAt, DETAIL_TTL_HOURS, now)),
@@ -85,7 +93,7 @@ export const alphaEstimate = (list: Item[], cache: MarketCache) =>
 export function canFetch(list: Item[], cache: MarketCache, keys: { alpha: boolean; massive: boolean }) {
   const n = needs(list, cache);
   const listed = (symbols: string[]) => symbols.some((s) => !cache[s]?.massiveMissing);
-  if (keys.massive && (n.weeks.length > 0 || listed(n.price) || listed(n.dividends))) return true;
+  if (keys.massive && (n.details.length > 0 || n.weeks.length > 0 || listed(n.price) || listed(n.dividends))) return true;
   return keys.alpha && alphaRequests(list, cache) > 0;
 }
 
@@ -204,6 +212,7 @@ export async function fetchAll(list: Item[]) {
         notes.push("Today's Alpha Vantage requests are used up. The rest can be fetched tomorrow.");
       }
     }
+    if (massive && !stopped) await describe(list);
     if (massive && !stopped) {
       set({ step: 'Massive: two years of price history for the Risk view…' });
       await fetchHistory(needs(list, loadCache()).weeks);
@@ -213,6 +222,38 @@ export async function fetchAll(list: Item[]) {
   }
   if (session.full) notes.push(STORAGE_FULL);
   bump({ running: false, step: '', message: notes.join(' ') || (stopped ? 'Stopped.' : 'Done.') });
+}
+
+/** Asks Massive what each unclassified symbol is, five a minute. */
+async function describe(list: Item[]) {
+  const wanted = needs(list, loadCache()).details;
+  let done = 0;
+  const step = () => set({ step: `Massive: what each symbol is, ${done} of ${wanted.length} (five a minute)…` });
+  if (wanted.length) step();
+  const saved = await updateDetails(
+    wanted,
+    () => {
+      done++;
+      step();
+      bump();
+    },
+    () => stopped,
+  );
+  return saved;
+}
+
+/** Only the categories, for the view that shows them. */
+export async function fetchCategories(list: Item[]) {
+  if (state.running || !list.length) return;
+  stopped = false;
+  set({ running: true, step: 'Starting…', message: '' });
+  let message = '';
+  try {
+    if (!(await describe(list))) message = STORAGE_FULL;
+  } catch (e) {
+    message = failureMessage(e);
+  }
+  bump({ running: false, step: '', message: message || (stopped ? 'Stopped.' : 'Done.') });
 }
 
 const AUTO_KEY = 'portfolio-analyzer:auto-fetch';

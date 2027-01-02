@@ -49,7 +49,7 @@ describe('data status', () => {
     fakeApi();
     const { user } = show(<DataStatus portfolios={portfolios} />);
     expect(pageText()).toContain('Alpha Vantage request');
-    expect(pageText()).toContain('Price history takes about 1 min.');
+    expect(pageText()).toContain('Categories and price history from Massive take about ');
     await user.click(button('Fetch everything'));
     await screen.findByText('Done.', {}, { timeout: 8000 });
     expect(savedCache().VTI.price).toBe(50);

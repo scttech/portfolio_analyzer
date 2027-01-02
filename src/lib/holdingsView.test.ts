@@ -4,7 +4,7 @@ import { categoriesIn, filterHoldings, NO_FILTER, sortHoldings } from './holding
 const list = [
   { id: '1', symbol: 'VTI', name: 'Total Market', shares: 1, price: 300, annualDividend: 3 },
   { id: '2', symbol: 'SCHD', name: 'Dividend Equity', shares: 100, price: 27 },
-  { id: '3', symbol: 'ZZZ', shares: 5, annualDividend: 2 },
+  { id: '3', symbol: 'ZZZ', stock: false, shares: 5, annualDividend: 2 },
 ];
 const symbols = (h: typeof list | ReturnType<typeof filterHoldings>) => h.map((x) => x.symbol);
 

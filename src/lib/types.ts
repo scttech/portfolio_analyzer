@@ -11,6 +11,9 @@ export interface Holding {
   category?: Category;
   /** Set when the user says whether this is an individual stock. */
   stock?: boolean;
+  /** The same two answers as found by a lookup; yours come first. */
+  found?: Category;
+  foundStock?: boolean;
   /** Dollars planned for this holding; shares follow the price. */
   targetAmount?: number;
   /** Money market cash: shares is the dollar amount and price is always 1. */

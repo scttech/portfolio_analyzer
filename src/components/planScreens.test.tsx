@@ -146,7 +146,7 @@ describe('overview', () => {
       holding('VXUS', 4, 100, 2), // foreign
       holding('BND', 2.4, 100, 2), // bonds
       holding('SPAXX', 160, 1, 0.04, { cash: true }), // short term
-      holding('ODD', 1, 200, 0, { stock: true }), // no category: other
+      holding('ODD', 1, 200, 0, { stock: false }), // unrecognized fund: other
     ]);
     const list = await screen.findByRole('list', { name: 'Asset allocation' }, { timeout: 10_000 });
     expect(list.textContent).toContain('Domestic stock 50.0%');
@@ -154,7 +154,7 @@ describe('overview', () => {
     expect(list.textContent).toContain('Bonds 12.0%');
     expect(list.textContent).toContain('Short term 8.0%');
     expect(list.textContent).toContain('Other 10.0%');
-    expect(pageText()).toContain('1 now');
+    expect(pageText()).toContain('count as Other (ODD).');
   });
 
   it('lists what to look at first, each opening its view', async () => {

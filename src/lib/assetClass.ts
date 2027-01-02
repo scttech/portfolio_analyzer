@@ -26,14 +26,16 @@ const FROM_CATEGORY: Record<Category, AssetClass> = {
 export const assetClassOf = (category: Category): AssetClass => FROM_CATEGORY[category];
 
 /**
- * Dollars and percentages in each asset class. Each holding counts whole under its one category; a holding
- * with no category counts as Other. Holdings without a price are left out and counted in `unpriced`.
+ * Dollars and percentages in each asset class. Each holding counts whole under its one category. Without
+ * one a holding counts as Other,
+ * listed in `uncategorized`. Holdings without a price are left out and counted
+ * in `unpriced`.
  */
 export function assetAllocation(holdings: Holding[]) {
   const values = Object.fromEntries(ASSET_CLASS_KEYS.map((k) => [k, 0])) as Record<AssetClass, number>;
   let total = 0;
   let unpriced = 0;
-  let uncategorized = 0;
+  const uncategorized: string[] = [];
   for (const h of holdings) {
     if (h.price === undefined) {
       unpriced++;
@@ -41,8 +43,9 @@ export function assetAllocation(holdings: Holding[]) {
     }
     const value = h.shares * h.price;
     const category = categoryOf(h);
-    if (!category) uncategorized++;
-    values[category ? FROM_CATEGORY[category] : 'other'] += value;
+    const assetClass = category ? FROM_CATEGORY[category] : 'other';
+    if (assetClass === 'other') uncategorized.push(h.symbol);
+    values[assetClass] += value;
     total += value;
   }
   const percents = Object.fromEntries(ASSET_CLASS_KEYS.map((k) => [k, total > 0 ? (values[k] / total) * 100 : 0])) as Record<AssetClass, number>;

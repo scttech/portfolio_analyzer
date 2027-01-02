@@ -49,6 +49,11 @@ export function fakeApi({ limited, offline, unknown = [] }: Options = {}) {
       if (limited) return json({ Information: 'You have reached the 25 requests per day rate limit.' });
       return json(unknown.includes(symbol) ? {} : alphaAnswer(fn, symbol));
     }
+    if (url.pathname.includes('/reference/tickers/')) {
+      const symbol = url.pathname.split('/').pop()!;
+      calls.push(`massive:ticker:${symbol}`);
+      return unknown.includes(symbol) ? new Response('{}', { status: 404 }) : json({ results: { type: 'ADRC', name: symbol } });
+    }
     if (url.pathname.includes('/grouped/')) {
       calls.push('massive:closes');
       const known = 'VTI SCHD VYM DGRO XOM KO SPY AAA BBB'.split(' ').filter((s) => !unknown.includes(s));

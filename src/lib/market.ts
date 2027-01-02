@@ -13,6 +13,7 @@ import {
   type Payment,
   type Split,
 } from './alphaVantage';
+import { classify, type Details } from './classify';
 import type { Holding, Portfolio } from './types';
 
 export interface MarketEntry {
@@ -41,6 +42,9 @@ export interface MarketEntry {
   /** Null when the service has no company data for the symbol. */
   earnings?: Earnings | null;
   earningsFetchedAt?: string;
+  /** Null when Massive does not describe the symbol. */
+  details?: Details | null;
+  detailsFetchedAt?: string;
 }
 export type MarketCache = Record<string, MarketEntry>;
 
@@ -135,8 +139,13 @@ export function readBackupCache(backup: string): MarketCache {
         eps: figure(e.earnings.eps),
         dividend: figure(e.earnings.dividend),
         sector: text(e.earnings.sector),
+        ...(typeof e.earnings.country === 'string' && { country: e.earnings.country }),
       };
       entry.earningsFetchedAt = text(e.earningsFetchedAt);
+    }
+    if (e.details === null || isObject(e.details)) {
+      entry.details = e.details && { type: text(e.details.type), name: text(e.details.name), sic: text(e.details.sic) };
+      entry.detailsFetchedAt = text(e.detailsFetchedAt);
     }
     cache[symbol] = entry;
   }
@@ -152,6 +161,7 @@ const LOOKUPS: [at: keyof MarketEntry, fields: (keyof MarketEntry)[]][] = [
   ['historyFetchedAt', ['history']],
   ['weeksFetchedAt', ['weeks']],
   ['earningsFetchedAt', ['earnings']],
+  ['detailsFetchedAt', ['details']],
 ];
 
 /** Keeps whichever of each kind of lookup was fetched most recently. */
@@ -229,6 +239,9 @@ export const paymentsOf = (entry: MarketEntry | undefined, now = new Date()) => 
 export function applyMarket(h: Holding, entry: MarketEntry | undefined, now = new Date()): Holding {
   if (!entry || h.cash) return h;
   const next = { ...h };
+  const found = classify(entry);
+  if (found.category) next.found = found.category;
+  if (found.stock !== undefined) next.foundStock = found.stock;
   const newer = !h.priceAsOf || (entry.priceAsOf ?? '') >= h.priceAsOf;
   if (!h.priceManual && entry.price !== undefined && (h.price === undefined || newer)) {
     next.price = entry.price;

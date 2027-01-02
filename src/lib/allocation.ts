@@ -1,4 +1,4 @@
-import { CATEGORY_KEYS, categoryOf, type Category, type Provider } from './categories';
+import { CATEGORY_KEYS, categoryOf, type Category, type NoCategory, type Provider } from './categories';
 import type { ProjectionSettings } from './projection';
 import type { Holding } from './types';
 
@@ -23,6 +23,8 @@ export interface Profile {
   incomeTarget?: number;
   projection?: ProjectionSettings;
   provider?: Provider;
+  /** What holdings with no category count as. */
+  noCategory?: NoCategory;
   approach?: 'replace' | 'swap';
   /** Example fund chosen per category. */
   picks?: Partial<Record<Category, string>>;

@@ -151,6 +151,7 @@ export interface Earnings {
   eps?: number;
   dividend?: number;
   sector?: string;
+  country?: string;
 }
 
 /** Undefined when the service has no company data, as for a fund. */
@@ -158,8 +159,14 @@ export function readOverview(json: Json): Earnings | undefined {
   if (!json.Symbol) return undefined;
   // Missing figures arrive as "None" or "-".
   const figure = (v: unknown) => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : undefined);
-  const sector = typeof json.Sector === 'string' && json.Sector !== 'None' ? json.Sector : undefined;
-  return { eps: figure(json.DilutedEPSTTM) ?? figure(json.EPS), dividend: figure(json.DividendPerShare), sector };
+  const words = (v: unknown) => (typeof v === 'string' && v !== 'None' ? v : undefined);
+  const country = words(json.Country);
+  return {
+    eps: figure(json.DilutedEPSTTM) ?? figure(json.EPS),
+    dividend: figure(json.DividendPerShare),
+    sector: words(json.Sector),
+    ...(country && { country }),
+  };
 }
 
 export type ApiFunction =

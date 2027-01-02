@@ -2,7 +2,7 @@ import { Button, Checkbox, Divider, NativeSelect, NumberInput, Stack, Text, Titl
 import { IconRoute } from '@tabler/icons-react';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Profile } from '../lib/allocation';
-import { PROVIDER_OPTIONS } from '../lib/categories';
+import { NO_CATEGORY_OPTIONS, PROVIDER_OPTIONS } from '../lib/categories';
 import { loadApiKey, loadMassiveKey, storeApiKey, storeMassiveKey } from '../lib/apiKey';
 import { autoFetch, setAutoFetch } from '../lib/fetchAll';
 import { jobState, subscribe } from '../lib/historyJob';
@@ -112,6 +112,13 @@ export default function Settings({ profile, onProfile, lastBackup, onDownload, o
             onProfile({ ...profile, provider: e.currentTarget.value as Profile['provider'], picks: undefined })
           }
           data={PROVIDER_OPTIONS}
+        />
+        <NativeSelect
+          label="Holdings with no category"
+          description="For those that neither you, the built-in fund list nor a lookup has classified."
+          value={profile.noCategory ?? 'auto'}
+          onChange={(e) => onProfile({ ...profile, noCategory: e.currentTarget.value as Profile['noCategory'] })}
+          data={NO_CATEGORY_OPTIONS}
         />
       </Section>
       <Divider />

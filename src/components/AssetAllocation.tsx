@@ -1,5 +1,5 @@
 import { DonutChart } from '@mantine/charts';
-import { ColorSwatch, Group, Stack, Text } from '@mantine/core';
+import { Anchor, ColorSwatch, Group, Stack, Text } from '@mantine/core';
 import { money } from '../format';
 import { ASSET_CLASS_KEYS, ASSET_CLASSES, assetAllocation, type AssetClass } from '../lib/assetClass';
 import type { Holding } from '../lib/types';
@@ -8,7 +8,7 @@ import type { Holding } from '../lib/types';
 const color = (k: AssetClass) => `var(--category-${ASSET_CLASS_KEYS.indexOf(k) + 1})`;
 const pct = (n: number) => `${n.toFixed(1)}%`;
 
-export default function AssetAllocation({ holdings }: { holdings: Holding[] }) {
+export default function AssetAllocation({ holdings, onReview }: { holdings: Holding[]; onReview: () => void }) {
   const { values, percents, total, unpriced, uncategorized } = assetAllocation(holdings);
   const present = ASSET_CLASS_KEYS.filter((k) => values[k] > 0);
   if (!present.length) return <Text size="sm">Add prices to your holdings to see the asset allocation.</Text>;
@@ -40,8 +40,11 @@ export default function AssetAllocation({ holdings }: { holdings: Holding[] }) {
       <Text size="sm" c="dimmed">
         Each holding counts whole under its one category, so a fund that mixes stocks and bonds is not split the way a
         brokerage splits it. Holdings with no category count as Other
-        {uncategorized ? ` (${uncategorized} now)` : ''}
-        {unpriced ? `; ${unpriced} without a price ${unpriced === 1 ? 'is' : 'are'} left out` : ''}. Total {money(total)}.
+        {uncategorized.length ? ` (${uncategorized.join(', ')})` : ''}
+        {unpriced ? `; ${unpriced} without a price ${unpriced === 1 ? 'is' : 'are'} left out` : ''}. Total {money(total)}.{' '}
+        <Anchor component="button" type="button" size="sm" onClick={onReview}>
+          Review categories
+        </Anchor>
       </Text>
     </Stack>
   );

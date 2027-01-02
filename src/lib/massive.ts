@@ -152,6 +152,34 @@ export async function massiveRefresh(
   onUpdate(current);
 }
 
+/** Null when Massive has nothing for the symbol, as for most mutual funds. */
+export async function tickerDetails(get: Get, symbol: string) {
+  const response = await get(`/v3/reference/tickers/${massiveSymbol(symbol)}`);
+  if (response.status === 404) return null;
+  const r = check(response).results as { type?: string; name?: string; sic_code?: string } | undefined;
+  return r ? { type: r.type, name: r.name, sic: r.sic_code } : null;
+}
+
+/** One request a symbol, saved as it goes; false if the browser could not. */
+export async function updateDetails(
+  symbols: string[],
+  onUpdate: (cache: MarketCache, symbol: string) => void,
+  stopped: () => boolean,
+) {
+  const { key } = loadMassiveKey();
+  if (!key) return true;
+  const get = massiveClient(key);
+  let saved = true;
+  for (const symbol of symbols) {
+    if (stopped()) break;
+    const details = await tickerDetails(get, symbol);
+    const merged = mergeCaches(loadCache(), { [symbol]: { details, detailsFetchedAt: new Date().toISOString() } });
+    saved = saveCache(merged) && saved;
+    onUpdate(merged, symbol);
+  }
+  return saved;
+}
+
 /** Does nothing without a key. Saves as it goes; false if the browser could not. */
 export async function updateFromMassive(symbols: string[], onUpdate: (cache: MarketCache) => void) {
   const { key } = loadMassiveKey();

@@ -11,7 +11,7 @@ export function prepareImport(incoming: Holding[], existing: Holding[], today: s
   const before = new Map(existing.map((h) => [h.symbol, h]));
   return incoming.map((h) => {
     const old = before.get(h.symbol);
-    const next = { ...h, priceAsOf: h.price === undefined ? undefined : today, category: old?.category, stock: old?.stock };
+    const next = { ...h, priceAsOf: h.price === undefined ? undefined : today, category: old?.category, stock: old?.stock, found: old?.found, foundStock: old?.foundStock };
     if (next.annualDividend !== undefined) next.dividendAsOf = today;
     if (old && (old.dividendManual || next.annualDividend === undefined)) {
       next.annualDividend = old.annualDividend;
@@ -37,6 +37,8 @@ export function mergeHolding(a: Holding, b: Holding): Holding {
     ...(cash && { cash }),
     category: b.category ?? a.category,
     stock: b.stock ?? a.stock,
+    found: b.found ?? a.found,
+    foundStock: b.foundStock ?? a.foundStock,
     symbol: a.symbol,
     name: b.name ?? a.name,
     shares,

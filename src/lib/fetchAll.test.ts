@@ -13,7 +13,7 @@ describe('fetch everything', () => {
       portfolio('current', [h('AAPL'), h('VTI', { shares: 20, price: undefined }), h('SPAXX', { cash: true })]),
     ]);
     expect(list.map((i) => i.symbol)).toEqual(['VTI', 'AAPL', 'BIG']);
-    expect(list[0]).toEqual({ symbol: 'VTI', stock: false, paysNothing: false, unpriced: true });
+    expect(list[0]).toEqual({ symbol: 'VTI', stock: false, paysNothing: false, unpriced: true, unclassified: false });
   });
 
   it('asks funds for their holdings and paying stocks for payouts', () => {
@@ -31,7 +31,7 @@ describe('fetch everything', () => {
     const at = now.toISOString();
     const list = items([portfolio('current', [h('VTI')])]);
     const cache = { VTI: { priceFetchedAt: at, payments: [], dividendsFetchedAt: at, longHistory: true, adjusted: true, profileFetchedAt: at, massiveMissing: true } };
-    expect(needs(list, cache, now)).toEqual({ price: [], dividends: [], profile: [], earnings: [], weeks: [] });
+    expect(needs(list, cache, now)).toEqual({ details: [], price: [], dividends: [], profile: [], earnings: [], weeks: [] });
     expect(alphaRequests(list, cache, now)).toBe(0);
   });
 });

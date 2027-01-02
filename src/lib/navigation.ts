@@ -36,4 +36,13 @@ export const GROUPS: Group[] = [
   },
 ];
 
+/** What an address such as "#dividends/<portfolio id>" asks for. Nothing unless it names a view. */
+export function readHash(hash: string): { tab?: string; portfolio?: string } {
+  const [name, portfolio] = hash.slice(1).split('/');
+  const tab = GROUPS.flatMap((g) => g.tabs).find(([value]) => value === name)?.[0];
+  return tab ? { tab, portfolio: portfolio || undefined } : {};
+}
+
+export const hashFor = (tab: string | null, portfolio?: string) => `#${tab}${portfolio ? `/${portfolio}` : ''}`;
+
 export const groupOf = (tab: string | null) => GROUPS.find((g) => g.tabs.some(([value]) => value === tab)) ?? GROUPS[0];

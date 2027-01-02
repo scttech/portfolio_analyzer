@@ -31,7 +31,7 @@ import { setNoCategory, type Category } from './lib/categories';
 import { ALL_ID, combine } from './lib/combine';
 import { download } from './lib/download';
 import { autoFetch, fetchAll, fetchState, items, subscribeFetch } from './lib/fetchAll';
-import { GROUPS, groupOf } from './lib/navigation';
+import { GROUPS, groupOf, hashFor, readHash } from './lib/navigation';
 import { backedUp, backupDue, downloadBackup, loadBackupRecord, saveBackupRecord, snoozed, type BackupRecord } from './lib/backupStatus';
 import { csvFilename, portfolioCsv } from './lib/exportCsv';
 import { applyPurchases, type Purchase } from './lib/newMoney';
@@ -82,9 +82,11 @@ export default function App() {
     },
     [touring],
   );
-  const [activeId, setActiveId] = useState(data.portfolios[0]?.id);
-  // Start on the overview once there is something to summarize.
-  const [tab, setTab] = useState<string | null>(data.portfolios[0]?.holdings.length ? 'overview' : 'portfolio');
+  const [activeId, setActiveId] = useState(() => readHash(location.hash).portfolio ?? data.portfolios[0]?.id);
+  // The view in the address, or else the overview once there is something to summarize.
+  const [tab, setTab] = useState<string | null>(
+    () => readHash(location.hash).tab ?? (data.portfolios[0]?.holdings.length ? 'overview' : 'portfolio'),
+  );
   const [warning, setWarning] = useState(initial.warning);
   const [backup, setBackup] = useState(loadBackupRecord);
   // Where each group was last left, so switching back returns there.
@@ -177,6 +179,31 @@ export default function App() {
     : active?.kind === 'current'
       ? [active]
       : [];
+
+  // Each view of each portfolio has its own address, so it can be bookmarked and Back returns to
+  // the one before. The tour moves about by itself, so it leaves the address alone.
+  const shownId = active?.id;
+  const ids = selectable.map((p) => p.id).join();
+  useEffect(() => {
+    const address = hashFor(tab, shownId);
+    if (touring || location.hash === address) return;
+    // An address that was incomplete, or names something now gone, is corrected rather than kept
+    // to go back to.
+    const { tab: was, portfolio } = readHash(location.hash);
+    const keep = was && portfolio && ids.split(',').includes(portfolio);
+    window.history[keep ? 'pushState' : 'replaceState'](null, '', address);
+  }, [tab, shownId, ids, touring]);
+
+  useEffect(() => {
+    if (touring) return;
+    const follow = () => {
+      const asked = readHash(location.hash);
+      if (asked.tab) setTab(asked.tab);
+      if (asked.portfolio) setActiveId(asked.portfolio);
+    };
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, [touring]);
 
   function update(change: (p: Portfolio) => Portfolio) {
     setData((d) => ({

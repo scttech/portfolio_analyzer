@@ -115,6 +115,11 @@ Under **Planning**, type or slide the dollar balance of any holding and watch th
 
 ## Finding your way
 
+Each view of each portfolio has its own address, ending in the view's name and the portfolio, such as
+`#dividends/…`, so you can bookmark it, and the browser's Back and Forward buttons move between them. Your
+portfolios are saved in one browser, so an address naming one only works there; elsewhere it opens the same view of
+the first portfolio.
+
 Views are grouped: **Overview**; **Holdings** (Portfolio, Gain and loss, What you own, Data); **Planning** (Plan, Add money,
 Projections); and **Analysis** (Income calendar, Income history, Income sources, Dividends, Risk, Stress test, Compare).
 

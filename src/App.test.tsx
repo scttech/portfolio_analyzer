@@ -318,3 +318,49 @@ describe("the tour offer", () => {
     expect(offer()).toBeNull();
   });
 });
+
+describe('addresses', () => {
+  const selected = (name: string) => screen.getByRole('tab', { name }).getAttribute('aria-selected');
+  const start = async (hash: string) => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    window.history.replaceState(null, '', hash || '/');
+    vi.resetModules();
+    const { default: App } = await import('./App');
+    return show(<App />);
+  };
+
+  it('opens the view named in the address', async () => {
+    await start('#gains');
+    expect(selected('Gain and loss')).toBe('true');
+  });
+
+  it('names each view in the address, and follows it when it changes', async () => {
+    const { user } = await start('');
+    expect(location.hash).toBe('#overview/a');
+    await user.click(screen.getByRole('radio', { name: 'Holdings' }));
+    expect(location.hash).toBe('#portfolio/a');
+    act(() => window.history.back());
+    await waitFor(() => expect(location.hash).toBe('#overview/a'));
+    await waitFor(() => expect((screen.getByRole('radio', { name: 'Overview' }) as HTMLInputElement).checked).toBe(true));
+  });
+
+  it('opens and names the portfolio as well', async () => {
+    await start('#gains/b');
+    const picker = screen.getByRole('combobox', { name: 'Portfolio' }) as HTMLSelectElement;
+    expect(picker.value).toBe('b');
+    fireEvent.change(picker, { target: { value: 'a' } });
+    expect(location.hash).toBe('#gains/a');
+    act(() => window.history.back());
+    await waitFor(() => expect(picker.value).toBe('b'));
+  });
+
+  it('shows the first portfolio for one that is not there', async () => {
+    await start('#gains/deleted');
+    expect(location.hash).toBe('#gains/a');
+  });
+
+  it('ignores a name it does not know', async () => {
+    await start('#nowhere');
+    expect(location.hash).toBe('#overview/a');
+  });
+});

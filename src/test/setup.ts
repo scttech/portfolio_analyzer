@@ -16,6 +16,7 @@ afterEach(async () => {
     modals.closeAll();
     cleanup();
     localStorage.clear();
+    window.history.replaceState(null, '', '/');
   }
   vi.unstubAllGlobals();
 });

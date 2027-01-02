@@ -77,6 +77,14 @@ comes from Alpha Vantage, or roughly from the industry code Massive gives, so a 
 different sector than an index would put them. Bonds and cash are left out. Choose a sector to see what you hold in it, including each fund's slice, and some widely
 held sector funds and companies (from your fund family if you set one). They are examples, not recommendations.
 
+**Not identified** lists the money with no sector. Choose a sector there for a holding, or change a stock's sector in
+its sector's list; your choice applies in every portfolio and beats the lookups. Choosing one for a fund puts the
+whole fund in that sector.
+
+**Rank by weight** replaces the example companies with the ten making up the most of that sector's SPDR fund (XLK,
+XLV and so on), which takes one Alpha Vantage request and is reused for 30 days. Weight roughly follows company size;
+it is not a measure of popularity or quality.
+
 ## What you own and fees
 
 The What you own tab adds up the companies inside your funds with the stocks you hold directly, lists funds that

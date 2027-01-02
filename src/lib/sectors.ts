@@ -171,7 +171,10 @@ export function sectorAllocation(holdings: Holding[], cache: MarketCache) {
   const bySymbol = new Map(holdings.map((h) => [h.symbol, h]));
   const parts = Object.fromEntries(SECTORS.map((s) => [s, [] as Part[]])) as Record<Sector, Part[]>;
   const unidentified: string[] = [];
+  /** The money with no sector, by holding. */
+  const unplaced: Part[] = [];
   let unknown = 0;
+  const chosen = new Map(holdings.filter((h) => h.sector).map((h) => [h.symbol, h.sector!]));
   /** Bonds and cash, which belong to no sector. */
   let outside = 0;
   let total = 0;
@@ -189,7 +192,10 @@ export function sectorAllocation(holdings: Holding[], cache: MarketCache) {
       placed += amount;
       if (amount > 0) parts[sector].push({ symbol: p.symbol, kind: p.kind === 'stock' ? 'stock' : 'fund', amount, of: amount / p.value });
     };
-    if (p.kind === 'stock') {
+    const yours = chosen.get(p.symbol);
+    if (yours) {
+      place(yours, p.value);
+    } else if (p.kind === 'stock') {
       const sector = companySector(cache[p.symbol]) ?? (category === 'reit' ? 'Real estate' : undefined);
       if (sector) place(sector, p.value);
     } else {
@@ -204,12 +210,16 @@ export function sectorAllocation(holdings: Holding[], cache: MarketCache) {
     }
     // A fund's weights may fall a little short of the whole; only name it when most is missing.
     if (p.value - placed > p.value / 2) unidentified.push(p.symbol);
-    unknown += Math.max(p.value - placed, 0);
+    const left = Math.max(p.value - placed, 0);
+    // Pennies left over from a fund's rounded weights are not worth listing.
+    if (left > p.value * 0.02) unplaced.push({ symbol: p.symbol, kind: p.kind === 'stock' ? 'stock' : 'fund', amount: left, of: left / p.value });
+    unknown += left;
   }
 
   for (const s of SECTORS) parts[s].sort((a, b) => b.amount - a.amount);
+  unplaced.sort((a, b) => b.amount - a.amount);
   const shares = Object.fromEntries(SECTORS.map((s) => [s, total ? values[s] / total : 0])) as Record<Sector, number>;
   /** Largest first, then in the usual order. */
   const ranked = [...SECTORS].sort((a, b) => values[b] - values[a]);
-  return { values, shares, parts, ranked, total, outside, unknown, unknownShare: total ? unknown / total : 0, unidentified };
+  return { values, shares, parts, ranked, total, outside, unknown, unknownShare: total ? unknown / total : 0, unidentified, unplaced };
 }

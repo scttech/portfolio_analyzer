@@ -5,6 +5,7 @@ import type { AccountType } from '../lib/accounts';
 import type { Profile } from '../lib/allocation';
 import { loadCache } from '../lib/market';
 import { overview, type Check, type Status } from '../lib/overview';
+import type { Sector } from '../lib/sectors';
 import type { Holding } from '../lib/types';
 import Summary from './Summary';
 
@@ -16,6 +17,7 @@ interface Props {
   profile: Profile;
   account?: AccountType;
   onOpen: (tab: Check['tab'] | 'categories') => void;
+  onSector?: (symbol: string, sector: Sector | undefined) => void;
 }
 
 const STATUS: Record<Status, { label: string; color: string }> = {
@@ -33,7 +35,7 @@ const TABS: Record<Check['tab'], string> = {
   portfolio: 'Portfolio',
 };
 
-export default function Overview({ holdings, profile, account, onOpen }: Props) {
+export default function Overview({ holdings, profile, account, onOpen, onSector }: Props) {
   if (!holdings.length) {
     return (
       <Alert color="blue">
@@ -71,7 +73,7 @@ export default function Overview({ holdings, profile, account, onOpen }: Props) 
           Sector allocation
         </Title>
         <Suspense fallback={<Text size="sm">Loading chart…</Text>}>
-          <SectorAllocation holdings={holdings} limit={profile.sectorLimit} provider={profile.provider} />
+          <SectorAllocation holdings={holdings} limit={profile.sectorLimit} provider={profile.provider} onSector={onSector} />
         </Suspense>
       </Paper>
 

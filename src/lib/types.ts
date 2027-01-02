@@ -1,6 +1,7 @@
 import type { AccountType } from './accounts';
 import type { Profile } from './allocation';
 import type { Category } from './categories';
+import type { Sector } from './sectors';
 
 export interface Holding {
   id: string;
@@ -14,6 +15,8 @@ export interface Holding {
   /** The same two answers as found by a lookup; yours come first. */
   found?: Category;
   foundStock?: boolean;
+  /** The market sector, when you say; it beats what the lookups give. */
+  sector?: Sector;
   /** Dollars planned for this holding; shares follow the price. */
   targetAmount?: number;
   /** Money market cash: shares is the dollar amount and price is always 1. */

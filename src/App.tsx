@@ -422,7 +422,10 @@ export default function App() {
             {/* Mounted only when open, so it reads the latest saved lookups. */}
             {tab === 'overview' && active && (
               <Stack gap="lg">
-                <Overview holdings={active.holdings} profile={data.profile ?? {}} account={active.account} onOpen={setTab} />
+                <Overview holdings={active.holdings} profile={data.profile ?? {}} account={active.account}
+                  onOpen={setTab}
+                  onSector={(symbol, sector) => setOnSymbol(symbol, { sector })}
+                />
                 {combined && <ByAccount accounts={combined.accounts} onOpen={setActiveId} />}
               </Stack>
             )}

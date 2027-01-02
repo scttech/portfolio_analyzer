@@ -45,6 +45,14 @@ describe('sectors', () => {
     expect(values.Energy).toBe(10); // a sector fund needs no lookup
   });
 
+  it('puts a holding where you say, and lists what has no sector', () => {
+    const before = sectorAllocation([h('VTI', 100), h('NEW', 20)], cache);
+    expect(before.unplaced).toEqual([{ symbol: 'NEW', kind: 'stock', amount: 20, of: 1 }]);
+    const after = sectorAllocation([h('NEW', 20, { sector: 'Utilities' }), h('MSFT', 50, { sector: 'Communication services' })], cache);
+    expect(after.values).toMatchObject({ Utilities: 20, 'Communication services': 50, Technology: 0 });
+    expect(after.unplaced).toEqual([]);
+  });
+
   it('offers funds from your family, or the common ones', () => {
     expect(sectorFunds('Energy', 'fidelity')).toEqual(['FENY']);
     expect(sectorFunds('Energy')).toEqual(['XLE', 'VDE', 'FENY']);

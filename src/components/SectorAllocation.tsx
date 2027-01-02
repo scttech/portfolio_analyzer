@@ -7,33 +7,37 @@ import { heavySector, sectorAllocation, type Sector } from '../lib/sectors';
 import type { Provider } from '../lib/categories';
 import type { Holding } from '../lib/types';
 import SectorDetail from './SectorDetail';
+import Unidentified from './Unidentified';
 
-// Only so many colors can be told apart, so the smaller sectors share one slice.
+// Only so many colors can be told apart, so the smaller sectors share one.
 const NAMED = 5;
 const OTHERS = 'var(--category-6)';
 const UNKNOWN = 'var(--mantine-color-gray-5)';
+const NOT_IDENTIFIED = 'Not identified';
 const pct = (n: number) => percent(n, 1);
 
 interface Props {
   holdings: Holding[];
   limit?: number;
   provider?: Provider;
+  /** Saves your choice of sector for a symbol; undefined goes back to the looked-up one. */
+  onSector?: (symbol: string, sector: Sector | undefined) => void;
 }
 
-export default function SectorAllocation({ holdings, limit, provider }: Props) {
-  const [open, setOpen] = useState<Sector>();
-  const { values, shares, parts, ranked, total, outside, unknown, unknownShare, unidentified } = sectorAllocation(holdings, loadCache());
+export default function SectorAllocation({ holdings, limit, provider, onSector }: Props) {
+  const [open, setOpen] = useState<Sector | typeof NOT_IDENTIFIED>();
+  const { values, shares, parts, ranked, total, outside, unknown, unknownShare, unidentified, unplaced } = sectorAllocation(holdings, loadCache());
+  const chosen = new Map(holdings.filter((h) => h.sector).map((h) => [h.symbol, h.sector!]));
   if (!total) return <Text size="sm">Add prices to your stocks and stock funds to see their sectors.</Text>;
 
   const held = ranked.filter((s) => values[s] > 0);
   const named = held.slice(0, NAMED);
-  const rest = held.slice(NAMED).reduce((sum, s) => sum + values[s], 0);
   const color = (s: Sector) => (named.includes(s) ? `var(--category-${named.indexOf(s) + 1})` : values[s] ? OTHERS : 'transparent');
   const slices = [
-    ...named.map((s) => ({ name: s, value: shares[s] * 100, color: color(s) })),
-    ...(rest > 0 ? [{ name: 'Other sectors', value: (rest / total) * 100, color: OTHERS }] : []),
-    ...(unknown > 0.005 ? [{ name: 'Not identified', value: unknownShare * 100, color: UNKNOWN }] : []),
+    ...held.map((s) => ({ name: s, value: shares[s] * 100, color: color(s) })),
+    ...(unknown > 0.005 ? [{ name: NOT_IDENTIFIED, value: unknownShare * 100, color: UNKNOWN }] : []),
   ];
+  const toggle = (s: Sector | typeof NOT_IDENTIFIED) => setOpen(open === s ? undefined : s);
   const heavy = held.filter((s) => shares[s] >= heavySector(limit));
 
   return (
@@ -54,13 +58,21 @@ export default function SectorAllocation({ holdings, limit, provider }: Props) {
           tooltipDataSource="segment"
           valueFormatter={(v) => `${Number(v).toFixed(1)}%`}
           data={slices}
+          // The legend does the same for the keyboard.
+          pieProps={{
+            cursor: 'pointer',
+            onClick: (slice: { name?: string }) => {
+              const sector = [...held, NOT_IDENTIFIED].find((s) => s === slice.name) as Sector | typeof NOT_IDENTIFIED | undefined;
+              if (sector) toggle(sector);
+            },
+          }}
         />
         <Stack gap={4} component="ul" p={0} m={0} style={{ listStyle: 'none' }} aria-label="Sector allocation">
           {ranked.map((s) => (
             <Group key={s} component="li" gap="xs" wrap="nowrap">
               <ColorSwatch color={color(s)} size={12} withShadow={false} />
-              <UnstyledButton aria-expanded={open === s} onClick={() => setOpen(open === s ? undefined : s)}>
-                <Text size="sm" c={values[s] ? undefined : 'dimmed'} td="underline" fw={open === s ? 700 : undefined}>
+              <UnstyledButton aria-expanded={open === s} onClick={() => toggle(s)}>
+                <Text size="sm" c={values[s] ? undefined : 'dimmed'} fw={open === s ? 700 : undefined}>
                   {s} <b>{pct(shares[s])}</b> {values[s] ? `(${money(values[s])})` : ''}
                 </Text>
               </UnstyledButton>
@@ -69,20 +81,27 @@ export default function SectorAllocation({ holdings, limit, provider }: Props) {
           {unknown > 0.005 && (
             <Group component="li" gap="xs" wrap="nowrap">
               <ColorSwatch color={UNKNOWN} size={12} withShadow={false} />
-              <Text size="sm">
-                Not identified <b>{pct(unknownShare)}</b> ({money(unknown)})
-              </Text>
+              <UnstyledButton aria-expanded={open === NOT_IDENTIFIED} onClick={() => toggle(NOT_IDENTIFIED)}>
+                <Text size="sm" fw={open === NOT_IDENTIFIED ? 700 : undefined}>
+                  {NOT_IDENTIFIED} <b>{pct(unknownShare)}</b> ({money(unknown)})
+                </Text>
+              </UnstyledButton>
             </Group>
           )}
         </Stack>
       </Group>
-      {open ? (
+      {open === NOT_IDENTIFIED ? (
+        <Unidentified parts={unplaced} chosen={chosen} onSector={onSector} />
+      ) : open ? (
         <SectorDetail
+          key={open}
           sector={open}
           parts={parts[open]}
           value={values[open]}
           owned={holdings.map((h) => h.symbol)}
           provider={provider}
+          chosen={chosen}
+          onSector={onSector}
         />
       ) : (
         <Text size="sm">Choose a sector to see what you hold in it and some common picks.</Text>
@@ -91,7 +110,7 @@ export default function SectorAllocation({ holdings, limit, provider }: Props) {
         Shares of the {money(total)} in stocks and stock funds
         {outside > 0 ? `; ${money(outside)} in bonds and cash belongs to no sector` : ''}. Funds are split by the sectors
         they report. A broad US index fund is itself heavy in technology.
-        {rest > 0 && held.length > NAMED + 1 ? ' The smaller sectors share one slice.' : ''}
+        {held.length > NAMED + 1 ? ' The smaller sectors share one color.' : ''}
         {unidentified.length > 0 &&
           ` No sector yet for: ${unidentified.join(', ')}. Use Fetch everything on the Data tab; funds need an Alpha Vantage key.`}
       </Text>

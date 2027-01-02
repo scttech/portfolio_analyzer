@@ -69,6 +69,13 @@ The Categories tab under Holdings shows where each one came from and lists those
 categories** asks Massive about one symbol per request, five a minute; Fetch everything does it too. A fund is
 classified from its name, which does not always say what it holds, so check them.
 
+## Sectors
+
+The Overview shows how your stocks and stock funds divide among the eleven market sectors, and points out any sector
+with 25% or more of that money (change the limit in Settings). Funds are split by the sector weights they report (Alpha Vantage). A stock's sector
+comes from Alpha Vantage, or roughly from the industry code Massive gives, so a few large companies may land in a
+different sector than an index would put them. Bonds and cash are left out.
+
 ## What you own and fees
 
 The What you own tab adds up the companies inside your funds with the stocks you hold directly, lists funds that

@@ -68,6 +68,7 @@ describe('overview', () => {
     expect(status(checks)).toEqual({
       'Dividend safety': 'unknown',
       'Income concentration': 'ok',
+      Sectors: 'unknown',
       'Target mix': 'unknown',
       'Overall risk': 'unknown',
       'One company': 'unknown',

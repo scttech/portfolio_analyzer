@@ -1,0 +1,142 @@
+// How the stock part of a portfolio divides among the eleven market sectors.
+import { categoryOf } from './categories';
+import { positions } from './lookThrough';
+import type { MarketCache, MarketEntry } from './market';
+import type { Holding } from './types';
+
+export const SECTORS = [
+  'Technology',
+  'Health care',
+  'Financials',
+  'Consumer discretionary',
+  'Communication services',
+  'Industrials',
+  'Consumer staples',
+  'Energy',
+  'Utilities',
+  'Real estate',
+  'Materials',
+] as const;
+export type Sector = (typeof SECTORS)[number];
+
+/** The percent of your stock money in one sector at which it is pointed out, unless you choose another. */
+export const SECTOR_LIMIT = 25;
+
+/** Your limit as a fraction. Anything that is not a sensible percent gives the usual one. */
+export const heavySector = (percent: number | undefined) =>
+  (percent !== undefined && percent > 0 && percent <= 100 ? percent : SECTOR_LIMIT) / 100;
+
+// The services word the same sector several ways.
+const NAMES: [Sector, RegExp][] = [
+  ['Real estate', /^real estate$/i],
+  ['Technology', /^(information )?technology$/i],
+  ['Health care', /^health ?care$|^life sciences$/i],
+  ['Financials', /^financ(e|ials|ial services)$/i],
+  ['Consumer discretionary', /^consumer (discretionary|cyclical)$/i],
+  ['Consumer staples', /^consumer (staples|defensive)$/i],
+  ['Communication services', /^(tele)?communications?( services)?$/i],
+  ['Industrials', /^industrials?$/i],
+  ['Energy', /^energy$/i],
+  ['Utilities', /^utilities$/i],
+  ['Materials', /^(basic )?materials$/i],
+];
+export const sectorNamed = (name: string | undefined) => NAMES.find(([, pattern]) => pattern.test(name?.trim() ?? ''))?.[0];
+
+// SEC industry codes, narrow ranges before the wide ones around them. Only roughly the market's own sectors.
+const CODES: [from: number, to: number, Sector][] = [
+  [1220, 1389, 'Energy'],
+  [1000, 1499, 'Materials'],
+  [1520, 1539, 'Consumer discretionary'],
+  [1500, 1799, 'Industrials'],
+  [2000, 2199, 'Consumer staples'],
+  [2200, 2399, 'Consumer discretionary'],
+  [2500, 2599, 'Consumer discretionary'],
+  [2700, 2799, 'Communication services'],
+  [2830, 2836, 'Health care'],
+  [2840, 2849, 'Consumer staples'],
+  [2900, 2999, 'Energy'],
+  [2400, 3399, 'Materials'],
+  [3570, 3579, 'Technology'],
+  [3630, 3659, 'Consumer discretionary'],
+  [3660, 3699, 'Technology'],
+  [3700, 3716, 'Consumer discretionary'],
+  [3840, 3851, 'Health care'],
+  [3800, 3899, 'Technology'],
+  [3900, 3999, 'Consumer discretionary'],
+  [3400, 3799, 'Industrials'],
+  [4610, 4619, 'Energy'],
+  [4920, 4923, 'Energy'],
+  [4950, 4959, 'Industrials'],
+  [4800, 4899, 'Communication services'],
+  [4900, 4999, 'Utilities'],
+  [4000, 4799, 'Industrials'],
+  [5122, 5122, 'Health care'],
+  [5140, 5149, 'Consumer staples'],
+  [5000, 5199, 'Industrials'],
+  [5331, 5331, 'Consumer staples'],
+  [5400, 5499, 'Consumer staples'],
+  [5912, 5912, 'Consumer staples'],
+  [5200, 5999, 'Consumer discretionary'],
+  [6324, 6324, 'Health care'],
+  [6500, 6599, 'Real estate'],
+  [6798, 6798, 'Real estate'],
+  [6000, 6799, 'Financials'],
+  [7370, 7379, 'Technology'],
+  [7300, 7399, 'Industrials'],
+  [7800, 7899, 'Communication services'],
+  [7000, 7999, 'Consumer discretionary'],
+  [8000, 8099, 'Health care'],
+  [8700, 8799, 'Industrials'],
+];
+export function sectorOfCode(sic: string | undefined) {
+  const code = Number(sic);
+  return CODES.find(([from, to]) => code >= from && code <= to)?.[2];
+}
+
+const companySector = (entry: MarketEntry | undefined) => sectorNamed(entry?.earnings?.sector) ?? sectorOfCode(entry?.details?.sic);
+
+export function sectorAllocation(holdings: Holding[], cache: MarketCache) {
+  const values = Object.fromEntries(SECTORS.map((s) => [s, 0])) as Record<Sector, number>;
+  const bySymbol = new Map(holdings.map((h) => [h.symbol, h]));
+  const unidentified: string[] = [];
+  let unknown = 0;
+  /** Bonds and cash, which belong to no sector. */
+  let outside = 0;
+  let total = 0;
+
+  for (const p of positions(holdings, cache).positions) {
+    const category = categoryOf(bySymbol.get(p.symbol)!);
+    if (p.kind === 'cash' || category === 'cash' || category === 'bonds') {
+      outside += p.value;
+      continue;
+    }
+    total += p.value;
+    let placed = 0;
+    if (p.kind === 'stock') {
+      const sector = companySector(cache[p.symbol]) ?? (category === 'reit' ? 'Real estate' : undefined);
+      if (sector) {
+        values[sector] += p.value;
+        placed = p.value;
+      }
+    } else {
+      for (const [name, weight] of p.profile?.sectors ?? []) {
+        const sector = sectorNamed(name);
+        if (!sector) continue;
+        values[sector] += p.value * weight;
+        placed += p.value * weight;
+      }
+      if (!placed && category === 'reit') {
+        values['Real estate'] += p.value;
+        placed = p.value;
+      }
+    }
+    // A fund's weights may fall a little short of the whole; only name it when most is missing.
+    if (p.value - placed > p.value / 2) unidentified.push(p.symbol);
+    unknown += Math.max(p.value - placed, 0);
+  }
+
+  const shares = Object.fromEntries(SECTORS.map((s) => [s, total ? values[s] / total : 0])) as Record<Sector, number>;
+  /** Largest first, then in the usual order. */
+  const ranked = [...SECTORS].sort((a, b) => values[b] - values[a]);
+  return { values, shares, ranked, total, outside, unknown, unknownShare: total ? unknown / total : 0, unidentified };
+}

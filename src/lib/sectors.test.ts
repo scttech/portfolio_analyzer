@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import type { MarketCache } from './market';
+import { overview } from './overview';
+import { sectorAllocation, sectorNamed, sectorOfCode } from './sectors';
+
+const h = (symbol: string, price: number, more = {}) => ({ id: symbol, symbol, shares: 1, price, ...more });
+
+const cache: MarketCache = {
+  VTI: { profile: { sectors: [['INFORMATION TECHNOLOGY', 0.3], ['HEALTH CARE', 0.7]], holdings: [] } },
+  MSFT: { earnings: { sector: 'TECHNOLOGY' } },
+  XOM: { details: { type: 'CS', sic: '2911' } },
+};
+
+describe('sectors', () => {
+  it('reads the names and codes the services use', () => {
+    expect(sectorNamed('CONSUMER CYCLICAL')).toBe('Consumer discretionary');
+    expect(sectorNamed('REAL ESTATE')).toBe('Real estate');
+    expect(sectorNamed('LIFE SCIENCES')).toBe('Health care');
+    expect(sectorNamed('MANUFACTURING')).toBeUndefined();
+    expect(sectorOfCode('3674')).toBe('Technology');
+    expect(sectorOfCode('2834')).toBe('Health care');
+    expect(sectorOfCode('6798')).toBe('Real estate');
+    expect(sectorOfCode(undefined)).toBeUndefined();
+  });
+
+  it('splits funds by their weights and places stocks whole, leaving out bonds and cash', () => {
+    const a = sectorAllocation(
+      [h('VTI', 100), h('MSFT', 50), h('XOM', 30), h('NEW', 20), h('BND', 500), h('SPAXX', 1, { shares: 40, cash: true })],
+      cache,
+    );
+    expect(a.total).toBe(200);
+    expect(a.outside).toBe(540);
+    expect(a.values).toMatchObject({ Technology: 80, 'Health care': 70, Energy: 30 });
+    expect(a.ranked.slice(0, 3)).toEqual(['Technology', 'Health care', 'Energy']);
+    expect(a.unknown).toBeCloseTo(20);
+    expect(a.unidentified).toEqual(['NEW']);
+  });
+
+  it('is checked on the overview', () => {
+    const sectors = (symbols: string[]) => overview(symbols.map((s) => h(s, 100)), {}, cache).checks.find((c) => c.title === 'Sectors');
+    expect(sectors(['MSFT'])).toMatchObject({ status: 'attention', detail: expect.stringContaining('Technology 100%') });
+    expect(sectors(['NEW'])?.status).toBe('unknown');
+    expect(sectors(['BND'])).toBeUndefined();
+    const raised = (sectorLimit: number) =>
+      overview([h('VTI', 100)], { sectorLimit }, cache).checks.find((c) => c.title === 'Sectors')?.status;
+    expect(raised(80)).toBe('ok');
+    expect(raised(70)).toBe('attention');
+    expect(raised(0)).toBe('attention'); // not a sensible limit, so 25% applies
+  });
+});

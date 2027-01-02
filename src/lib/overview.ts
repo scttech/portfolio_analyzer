@@ -4,6 +4,7 @@ import { CATEGORIES, CATEGORY_KEYS } from './categories';
 import { concentration } from './concentration';
 import { dividendRecord } from './dividendGrowth';
 import { isStock } from './funds';
+import { heavySector, sectorAllocation } from './sectors';
 import { safety } from './safety';
 import { duplicates, exposure, fees, positions } from './lookThrough';
 import type { MarketCache } from './market';
@@ -103,6 +104,25 @@ function incomeCheck(holdings: Holding[]): Check | undefined {
   };
 }
 
+function sectorCheck(holdings: Holding[], profile: Profile, cache: MarketCache): Check | undefined {
+  const { shares, ranked, total, unknownShare } = sectorAllocation(holdings, cache);
+  if (!total) return undefined;
+  const base = { title: 'Sectors', tab: 'exposure' } as const;
+  const gap = unknownShare > 0.005 ? ` ${whole(unknownShare)} of your stock money has no sector yet.` : '';
+  const limit = heavySector(profile.sectorLimit);
+  const heavy = ranked.filter((s) => shares[s] >= limit);
+  if (heavy.length) {
+    const words = heavy.map((s) => `${s} ${whole(shares[s])}`);
+    return { ...base, status: 'attention', detail: `A large part of your stock money is in one sector: ${list(words)}.${gap}` };
+  }
+  // With this much unplaced, a sector could be over the line without showing it.
+  return {
+    ...base,
+    status: unknownShare > 0.1 ? 'unknown' : 'ok',
+    detail: `No sector found at ${whole(limit)} or more of your stock money.${gap}`,
+  };
+}
+
 function mixCheck(holdings: Holding[], profile: Profile): Check {
   const base = { title: 'Target mix', tab: 'add' } as const;
   const target = targetMix(profile);
@@ -174,6 +194,8 @@ export function overview(holdings: Holding[], profile: Profile, cache: MarketCac
   if (dividends) checks.push(dividends);
   const income = incomeCheck(holdings);
   if (income) checks.push(income);
+  const sectors = sectorCheck(holdings, profile, cache);
+  if (sectors) checks.push(sectors);
   if (holdings.length) checks.push(mixCheck(holdings, profile));
   const risk = riskCheck(holdings, profile, cache);
   if (risk) checks.push(risk);

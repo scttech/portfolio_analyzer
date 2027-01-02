@@ -1,7 +1,7 @@
 import { ActionIcon, Button, Group, NativeSelect, Paper, Table, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { IconArrowDown, IconArrowsSort, IconArrowUp, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
-import { money, number } from '../format';
+import { amount, money, number } from '../format';
 import DividendFlag from './DividendFlag';
 import SymbolLink from './SymbolLink';
 import { cleanSymbol, isMoneyMarket } from '../lib/cash';
@@ -207,7 +207,8 @@ export default function HoldingsTable({ holdings, onAdd, onChange, onRemove }: P
                     // Cash shows its yield as a percentage; it is stored per $1.
                     const scale = h.cash && key === 'annualDividend' ? 100 : 1;
                     const stored = h[key];
-                    const shown = stored === undefined ? '' : number(stored * scale);
+                    const dollars = key !== 'shares' && scale === 1;
+                    const shown = stored === undefined ? '' : (dollars ? amount : number)(stored * scale);
                     return (
                       <Table.Td key={key}>
                         <TextInput
@@ -216,6 +217,8 @@ export default function HoldingsTable({ holdings, onAdd, onChange, onRemove }: P
                           w={120}
                           aria-label={`${scale === 100 ? 'Yield percent' : label} for ${h.symbol}`}
                           inputMode="decimal"
+                          leftSection={dollars ? '$' : undefined}
+                          rightSection={scale === 100 ? '%' : undefined}
                           defaultValue={shown}
                           onBlur={(e) => {
                             const text = e.target.value.trim().replace(/%$/, '');

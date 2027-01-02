@@ -5,6 +5,7 @@ import type { Profile } from '../lib/allocation';
 import { NO_CATEGORY_OPTIONS, PROVIDER_OPTIONS } from '../lib/categories';
 import { loadApiKey, loadMassiveKey, storeApiKey, storeMassiveKey } from '../lib/apiKey';
 import { autoFetch, setAutoFetch } from '../lib/fetchAll';
+import { SECTOR_LIMIT } from '../lib/sectors';
 import { jobState, subscribe } from '../lib/historyJob';
 import type { AppData } from '../lib/types';
 import { DAILY_LIMIT, usage } from '../lib/usage';
@@ -119,6 +120,18 @@ export default function Settings({ profile, onProfile, lastBackup, onDownload, o
           value={profile.noCategory ?? 'auto'}
           onChange={(e) => onProfile({ ...profile, noCategory: e.currentTarget.value as Profile['noCategory'] })}
           data={NO_CATEGORY_OPTIONS}
+        />
+        <NumberInput
+          label="Warn when one sector reaches"
+          description={`Share of your stock money. ${SECTOR_LIMIT}% if left empty.`}
+          suffix="%"
+          min={1}
+          max={100}
+          allowNegative={false}
+          clampBehavior="blur"
+          placeholder={`${SECTOR_LIMIT}%`}
+          defaultValue={profile.sectorLimit ?? SECTOR_LIMIT}
+          onChange={(v) => onProfile({ ...profile, sectorLimit: typeof v === 'number' ? v : undefined })}
         />
       </Section>
       <Divider />

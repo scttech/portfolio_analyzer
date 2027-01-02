@@ -9,6 +9,7 @@ import type { Holding } from '../lib/types';
 import Summary from './Summary';
 
 const AssetAllocation = lazy(() => import('./AssetAllocation'));
+const SectorAllocation = lazy(() => import('./SectorAllocation'));
 
 interface Props {
   holdings: Holding[];
@@ -62,6 +63,15 @@ export default function Overview({ holdings, profile, account, onOpen }: Props) 
         </Title>
         <Suspense fallback={<Text size="sm">Loading chart…</Text>}>
           <AssetAllocation holdings={holdings} onReview={() => onOpen('categories')} />
+        </Suspense>
+      </Paper>
+
+      <Paper>
+        <Title order={2} size="h3" mb="xs">
+          Sector allocation
+        </Title>
+        <Suspense fallback={<Text size="sm">Loading chart…</Text>}>
+          <SectorAllocation holdings={holdings} limit={profile.sectorLimit} />
         </Suspense>
       </Paper>
 

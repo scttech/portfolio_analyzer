@@ -23,7 +23,7 @@ export interface Item {
   paysNothing: boolean;
   /** Some holding of it has no price at all. */
   unpriced: boolean;
-  /** Neither you nor the built-in list has given it a category. */
+  /** Not on the built-in list, so worth asking what it is. */
   unclassified: boolean;
 }
 
@@ -39,7 +39,7 @@ export function items(portfolios: Portfolio[]): Item[] {
         stock: isStock(h) || Boolean(seen?.stock),
         paysNothing: h.annualDividend === 0 && (seen?.paysNothing ?? true),
         unpriced: h.price === undefined || Boolean(seen?.unpriced),
-        unclassified: (!h.category && !isKnownFund(h.symbol)) || Boolean(seen?.unclassified),
+        unclassified: !isKnownFund(h.symbol),
         current: p.kind === 'current' || Boolean(seen?.current),
         value: Math.max(h.shares * (h.price ?? 0), seen?.value ?? 0),
       };

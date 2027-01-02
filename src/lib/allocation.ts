@@ -25,6 +25,8 @@ export interface Profile {
   provider?: Provider;
   /** What holdings with no category count as. */
   noCategory?: NoCategory;
+  /** Percent of stock money in one sector at which it is pointed out. */
+  sectorLimit?: number;
   approach?: 'replace' | 'swap';
   /** Example fund chosen per category. */
   picks?: Partial<Record<Category, string>>;

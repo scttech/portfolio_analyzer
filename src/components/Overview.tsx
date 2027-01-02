@@ -71,7 +71,7 @@ export default function Overview({ holdings, profile, account, onOpen }: Props) 
           Sector allocation
         </Title>
         <Suspense fallback={<Text size="sm">Loading chart…</Text>}>
-          <SectorAllocation holdings={holdings} limit={profile.sectorLimit} />
+          <SectorAllocation holdings={holdings} limit={profile.sectorLimit} provider={profile.provider} />
         </Suspense>
       </Paper>
 

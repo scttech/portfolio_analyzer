@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MarketCache } from './market';
 import { overview } from './overview';
-import { sectorAllocation, sectorNamed, sectorOfCode } from './sectors';
+import { sectorAllocation, sectorFunds, sectorNamed, sectorOfCode } from './sectors';
 
 const h = (symbol: string, price: number, more = {}) => ({ id: symbol, symbol, shares: 1, price, ...more });
 
@@ -34,6 +34,21 @@ describe('sectors', () => {
     expect(a.ranked.slice(0, 3)).toEqual(['Technology', 'Health care', 'Energy']);
     expect(a.unknown).toBeCloseTo(20);
     expect(a.unidentified).toEqual(['NEW']);
+  });
+
+  it('says which holdings make up each sector', () => {
+    const { parts, values } = sectorAllocation([h('VTI', 100), h('MSFT', 50), h('XLE', 10)], cache);
+    expect(parts.Technology).toEqual([
+      { symbol: 'MSFT', kind: 'stock', amount: 50, of: 1 },
+      { symbol: 'VTI', kind: 'fund', amount: 30, of: 0.3 },
+    ]);
+    expect(values.Energy).toBe(10); // a sector fund needs no lookup
+  });
+
+  it('offers funds from your family, or the common ones', () => {
+    expect(sectorFunds('Energy', 'fidelity')).toEqual(['FENY']);
+    expect(sectorFunds('Energy')).toEqual(['XLE', 'VDE', 'FENY']);
+    expect(sectorFunds('Real estate', 'schwab')).toEqual(['SCHH']);
   });
 
   it('is checked on the overview', () => {

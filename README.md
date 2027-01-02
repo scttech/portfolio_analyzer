@@ -74,7 +74,8 @@ classified from its name, which does not always say what it holds, so check them
 The Overview shows how your stocks and stock funds divide among the eleven market sectors, and points out any sector
 with 25% or more of that money (change the limit in Settings). Funds are split by the sector weights they report (Alpha Vantage). A stock's sector
 comes from Alpha Vantage, or roughly from the industry code Massive gives, so a few large companies may land in a
-different sector than an index would put them. Bonds and cash are left out.
+different sector than an index would put them. Bonds and cash are left out. Choose a sector to see what you hold in it, including each fund's slice, and some widely
+held sector funds and companies (from your fund family if you set one). They are examples, not recommendations.
 
 ## What you own and fees
 

@@ -1,5 +1,5 @@
 // How the stock part of a portfolio divides among the eleven market sectors.
-import { categoryOf } from './categories';
+import { categoryOf, type Provider } from './categories';
 import { positions } from './lookThrough';
 import type { MarketCache, MarketEntry } from './market';
 import type { Holding } from './types';
@@ -95,9 +95,81 @@ export function sectorOfCode(sic: string | undefined) {
 
 const companySector = (entry: MarketEntry | undefined) => sectorNamed(entry?.earnings?.sector) ?? sectorOfCode(entry?.details?.sic);
 
+type Family = 'fidelity' | 'vanguard' | 'spdr' | 'ishares';
+const FAMILIES: Family[] = ['fidelity', 'vanguard', 'spdr', 'ishares'];
+
+/** Widely held funds and companies to start reading from. Examples, not recommendations. */
+export const PICKS: Record<Sector, { funds: Record<Family, string>; companies: string[] }> = {
+  'Technology': {
+    funds: { fidelity: 'FTEC', vanguard: 'VGT', spdr: 'XLK', ishares: 'IYW' },
+    companies: ['AAPL', 'MSFT', 'NVDA', 'AVGO', 'ORCL'],
+  },
+  'Health care': {
+    funds: { fidelity: 'FHLC', vanguard: 'VHT', spdr: 'XLV', ishares: 'IYH' },
+    companies: ['LLY', 'UNH', 'JNJ', 'ABBV', 'MRK'],
+  },
+  'Financials': {
+    funds: { fidelity: 'FNCL', vanguard: 'VFH', spdr: 'XLF', ishares: 'IYF' },
+    companies: ['BRK.B', 'JPM', 'V', 'MA', 'BAC'],
+  },
+  'Consumer discretionary': {
+    funds: { fidelity: 'FDIS', vanguard: 'VCR', spdr: 'XLY', ishares: 'IYC' },
+    companies: ['AMZN', 'TSLA', 'HD', 'MCD', 'LOW'],
+  },
+  'Communication services': {
+    funds: { fidelity: 'FCOM', vanguard: 'VOX', spdr: 'XLC', ishares: 'IYZ' },
+    companies: ['GOOGL', 'META', 'NFLX', 'DIS', 'VZ'],
+  },
+  'Industrials': {
+    funds: { fidelity: 'FIDU', vanguard: 'VIS', spdr: 'XLI', ishares: 'IYJ' },
+    companies: ['GE', 'CAT', 'UNP', 'HON', 'RTX'],
+  },
+  'Consumer staples': {
+    funds: { fidelity: 'FSTA', vanguard: 'VDC', spdr: 'XLP', ishares: 'IYK' },
+    companies: ['PG', 'COST', 'WMT', 'KO', 'PEP'],
+  },
+  'Energy': {
+    funds: { fidelity: 'FENY', vanguard: 'VDE', spdr: 'XLE', ishares: 'IYE' },
+    companies: ['XOM', 'CVX', 'COP', 'EOG', 'SLB'],
+  },
+  'Utilities': {
+    funds: { fidelity: 'FUTY', vanguard: 'VPU', spdr: 'XLU', ishares: 'IDU' },
+    companies: ['NEE', 'SO', 'DUK', 'AEP', 'D'],
+  },
+  'Real estate': {
+    funds: { fidelity: 'FREL', vanguard: 'VNQ', spdr: 'XLRE', ishares: 'IYR' },
+    companies: ['PLD', 'AMT', 'EQIX', 'O', 'SPG'],
+  },
+  'Materials': {
+    funds: { fidelity: 'FMAT', vanguard: 'VAW', spdr: 'XLB', ishares: 'IYM' },
+    companies: ['LIN', 'SHW', 'APD', 'FCX', 'ECL'],
+  },
+};
+
+/** Your fund family's sector fund, or the three most common ones. Schwab has none but for real estate. */
+export function sectorFunds(sector: Sector, provider: Provider = 'any') {
+  const { funds } = PICKS[sector];
+  const own = FAMILIES.find((f) => f === provider);
+  if (own) return [funds[own]];
+  if (provider === 'schwab' && sector === 'Real estate') return ['SCHH'];
+  return [funds.spdr, funds.vanguard, funds.fidelity];
+}
+
+const sectorOfFund = (symbol: string) => SECTORS.find((s) => Object.values(PICKS[s].funds).includes(symbol));
+
+/** One holding's money in one sector. A fund puts only part of itself there. */
+export interface Part {
+  symbol: string;
+  kind: 'stock' | 'fund';
+  amount: number;
+  /** Share of the holding that is in this sector. */
+  of: number;
+}
+
 export function sectorAllocation(holdings: Holding[], cache: MarketCache) {
   const values = Object.fromEntries(SECTORS.map((s) => [s, 0])) as Record<Sector, number>;
   const bySymbol = new Map(holdings.map((h) => [h.symbol, h]));
+  const parts = Object.fromEntries(SECTORS.map((s) => [s, [] as Part[]])) as Record<Sector, Part[]>;
   const unidentified: string[] = [];
   let unknown = 0;
   /** Bonds and cash, which belong to no sector. */
@@ -112,31 +184,32 @@ export function sectorAllocation(holdings: Holding[], cache: MarketCache) {
     }
     total += p.value;
     let placed = 0;
+    const place = (sector: Sector, amount: number) => {
+      values[sector] += amount;
+      placed += amount;
+      if (amount > 0) parts[sector].push({ symbol: p.symbol, kind: p.kind === 'stock' ? 'stock' : 'fund', amount, of: amount / p.value });
+    };
     if (p.kind === 'stock') {
       const sector = companySector(cache[p.symbol]) ?? (category === 'reit' ? 'Real estate' : undefined);
-      if (sector) {
-        values[sector] += p.value;
-        placed = p.value;
-      }
+      if (sector) place(sector, p.value);
     } else {
       for (const [name, weight] of p.profile?.sectors ?? []) {
         const sector = sectorNamed(name);
         if (!sector) continue;
-        values[sector] += p.value * weight;
-        placed += p.value * weight;
+        place(sector, p.value * weight);
       }
-      if (!placed && category === 'reit') {
-        values['Real estate'] += p.value;
-        placed = p.value;
-      }
+      // A fund made for one sector needs no looking up.
+      const only = sectorOfFund(p.symbol) ?? (category === 'reit' ? 'Real estate' : undefined);
+      if (!placed && only) place(only, p.value);
     }
     // A fund's weights may fall a little short of the whole; only name it when most is missing.
     if (p.value - placed > p.value / 2) unidentified.push(p.symbol);
     unknown += Math.max(p.value - placed, 0);
   }
 
+  for (const s of SECTORS) parts[s].sort((a, b) => b.amount - a.amount);
   const shares = Object.fromEntries(SECTORS.map((s) => [s, total ? values[s] / total : 0])) as Record<Sector, number>;
   /** Largest first, then in the usual order. */
   const ranked = [...SECTORS].sort((a, b) => values[b] - values[a]);
-  return { values, shares, ranked, total, outside, unknown, unknownShare: total ? unknown / total : 0, unidentified };
+  return { values, shares, parts, ranked, total, outside, unknown, unknownShare: total ? unknown / total : 0, unidentified };
 }

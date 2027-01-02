@@ -1,9 +1,12 @@
 import { DonutChart } from '@mantine/charts';
-import { Alert, ColorSwatch, Group, Stack, Text } from '@mantine/core';
+import { Alert, ColorSwatch, Group, Stack, Text, UnstyledButton } from '@mantine/core';
+import { useState } from 'react';
 import { money, percent } from '../format';
 import { loadCache } from '../lib/market';
 import { heavySector, sectorAllocation, type Sector } from '../lib/sectors';
+import type { Provider } from '../lib/categories';
 import type { Holding } from '../lib/types';
+import SectorDetail from './SectorDetail';
 
 // Only so many colors can be told apart, so the smaller sectors share one slice.
 const NAMED = 5;
@@ -11,8 +14,15 @@ const OTHERS = 'var(--category-6)';
 const UNKNOWN = 'var(--mantine-color-gray-5)';
 const pct = (n: number) => percent(n, 1);
 
-export default function SectorAllocation({ holdings, limit }: { holdings: Holding[]; limit?: number }) {
-  const { values, shares, ranked, total, outside, unknown, unknownShare, unidentified } = sectorAllocation(holdings, loadCache());
+interface Props {
+  holdings: Holding[];
+  limit?: number;
+  provider?: Provider;
+}
+
+export default function SectorAllocation({ holdings, limit, provider }: Props) {
+  const [open, setOpen] = useState<Sector>();
+  const { values, shares, parts, ranked, total, outside, unknown, unknownShare, unidentified } = sectorAllocation(holdings, loadCache());
   if (!total) return <Text size="sm">Add prices to your stocks and stock funds to see their sectors.</Text>;
 
   const held = ranked.filter((s) => values[s] > 0);
@@ -49,9 +59,11 @@ export default function SectorAllocation({ holdings, limit }: { holdings: Holdin
           {ranked.map((s) => (
             <Group key={s} component="li" gap="xs" wrap="nowrap">
               <ColorSwatch color={color(s)} size={12} withShadow={false} />
-              <Text size="sm" c={values[s] ? undefined : 'dimmed'}>
-                {s} <b>{pct(shares[s])}</b> {values[s] ? `(${money(values[s])})` : ''}
-              </Text>
+              <UnstyledButton aria-expanded={open === s} onClick={() => setOpen(open === s ? undefined : s)}>
+                <Text size="sm" c={values[s] ? undefined : 'dimmed'} td="underline" fw={open === s ? 700 : undefined}>
+                  {s} <b>{pct(shares[s])}</b> {values[s] ? `(${money(values[s])})` : ''}
+                </Text>
+              </UnstyledButton>
             </Group>
           ))}
           {unknown > 0.005 && (
@@ -64,6 +76,17 @@ export default function SectorAllocation({ holdings, limit }: { holdings: Holdin
           )}
         </Stack>
       </Group>
+      {open ? (
+        <SectorDetail
+          sector={open}
+          parts={parts[open]}
+          value={values[open]}
+          owned={holdings.map((h) => h.symbol)}
+          provider={provider}
+        />
+      ) : (
+        <Text size="sm">Choose a sector to see what you hold in it and some common picks.</Text>
+      )}
       <Text size="sm" c="dimmed">
         Shares of the {money(total)} in stocks and stock funds
         {outside > 0 ? `; ${money(outside)} in bonds and cash belongs to no sector` : ''}. Funds are split by the sectors

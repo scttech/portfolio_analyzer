@@ -425,6 +425,7 @@ export default function App() {
                 <Overview holdings={active.holdings} profile={data.profile ?? {}} account={active.account}
                   onOpen={setTab}
                   onSector={(symbol, sector) => setOnSymbol(symbol, { sector })}
+                  onCategory={(symbol, category) => setOnSymbol(symbol, { category })}
                 />
                 {combined && <ByAccount accounts={combined.accounts} onOpen={setActiveId} />}
               </Stack>

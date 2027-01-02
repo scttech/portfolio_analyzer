@@ -1,10 +1,11 @@
-import { Anchor, Button, Group, NativeSelect, Paper, SegmentedControl, Stack, Text, Title } from '@mantine/core';
+import { Anchor, Button, Group, Paper, SegmentedControl, Stack, Text, Title } from '@mantine/core';
 import { useState, useSyncExternalStore } from 'react';
 import { loadMassiveKey } from '../lib/apiKey';
-import { CATEGORIES, CATEGORY_KEYS, categorize, type Category, type CategorySource } from '../lib/categories';
+import { categorize, type Category, type CategorySource } from '../lib/categories';
 import { fetchCategories, fetchState, items, needs, stopAll, subscribeFetch } from '../lib/fetchAll';
 import { loadCache } from '../lib/market';
 import type { Holding } from '../lib/types';
+import CategorySelect from './CategorySelect';
 import DataTable from './DataTable';
 import SymbolLink from './SymbolLink';
 
@@ -102,19 +103,7 @@ export default function Categories({ holdings, onCategory, onSettings }: Props) 
                 label: 'Category',
                 value: (h) => categorize(h).category ?? '',
                 cell: (h) => (
-                  <NativeSelect
-                    aria-label={`Category for ${h.symbol}`}
-                    disabled={h.cash}
-                    value={h.category ?? ''}
-                    onChange={(e) => onCategory(h.symbol, (e.currentTarget.value || undefined) as Category | undefined)}
-                    data={[
-                      {
-                        value: '',
-                        label: `Automatic: ${CATEGORIES[categorize({ ...h, category: undefined }).category!] ?? 'none'}`,
-                      },
-                      ...CATEGORY_KEYS.map((k) => ({ value: k, label: CATEGORIES[k] })),
-                    ]}
-                  />
+                  <CategorySelect holding={h} onCategory={onCategory} />
                 ),
               },
               { label: 'Where from', value: (h) => SOURCES[categorize(h).source], cell: (h) => SOURCES[categorize(h).source] },

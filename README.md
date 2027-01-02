@@ -81,6 +81,9 @@ held sector funds and companies (from your fund family if you set one). They are
 its sector's list; your choice applies in every portfolio and beats the lookups. Choosing one for a fund puts the
 whole fund in that sector.
 
+The Asset allocation chart works the same way: choose a class, on the chart or beside it, to see the holdings in it
+and change the category of any of them.
+
 **Rank by weight** replaces the example companies with the ten making up the most of that sector's SPDR fund (XLK,
 XLV and so on), which takes one Alpha Vantage request and is reused for 30 days. Weight roughly follows company size;
 it is not a measure of popularity or quality.

@@ -36,6 +36,11 @@ export function assetAllocation(holdings: Holding[]) {
   let total = 0;
   let unpriced = 0;
   const uncategorized: string[] = [];
+  /** The holdings making up each class, largest first. */
+  const parts = Object.fromEntries(ASSET_CLASS_KEYS.map((k) => [k, [] as { holding: Holding; value: number }[]])) as Record<
+    AssetClass,
+    { holding: Holding; value: number }[]
+  >;
   for (const h of holdings) {
     if (h.price === undefined) {
       unpriced++;
@@ -46,8 +51,10 @@ export function assetAllocation(holdings: Holding[]) {
     const assetClass = category ? FROM_CATEGORY[category] : 'other';
     if (assetClass === 'other') uncategorized.push(h.symbol);
     values[assetClass] += value;
+    if (value > 0) parts[assetClass].push({ holding: h, value });
     total += value;
   }
+  for (const k of ASSET_CLASS_KEYS) parts[k].sort((a, b) => b.value - a.value);
   const percents = Object.fromEntries(ASSET_CLASS_KEYS.map((k) => [k, total > 0 ? (values[k] / total) * 100 : 0])) as Record<AssetClass, number>;
-  return { values, percents, total, unpriced, uncategorized };
+  return { values, parts, percents, total, unpriced, uncategorized };
 }

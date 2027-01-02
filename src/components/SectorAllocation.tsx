@@ -3,9 +3,10 @@ import { Alert, ColorSwatch, Group, Stack, Text, UnstyledButton } from '@mantine
 import { useState } from 'react';
 import { money, percent } from '../format';
 import { loadCache } from '../lib/market';
-import { heavySector, sectorAllocation, type Sector } from '../lib/sectors';
+import { heavySector, sectorAllocation, type Sector, type SectorChoice } from '../lib/sectors';
 import type { Provider } from '../lib/categories';
 import type { Holding } from '../lib/types';
+import MixedFunds from './MixedFunds';
 import SectorDetail from './SectorDetail';
 import Unidentified from './Unidentified';
 
@@ -14,6 +15,9 @@ const NAMED = 5;
 const OTHERS = 'var(--category-6)';
 const UNKNOWN = 'var(--mantine-color-gray-5)';
 const NOT_IDENTIFIED = 'Not identified';
+const MIXED_FUNDS = 'Mixed sector funds';
+const MIXED_COLOR = 'var(--mantine-color-violet-5)';
+type Open = Sector | typeof NOT_IDENTIFIED | typeof MIXED_FUNDS;
 const pct = (n: number) => percent(n, 1);
 
 interface Props {
@@ -21,12 +25,12 @@ interface Props {
   limit?: number;
   provider?: Provider;
   /** Saves your choice of sector for a symbol; undefined goes back to the looked-up one. */
-  onSector?: (symbol: string, sector: Sector | undefined) => void;
+  onSector?: (symbol: string, sector: SectorChoice | undefined) => void;
 }
 
 export default function SectorAllocation({ holdings, limit, provider, onSector }: Props) {
-  const [open, setOpen] = useState<Sector | typeof NOT_IDENTIFIED>();
-  const { values, shares, parts, ranked, total, outside, unknown, unknownShare, unidentified, unplaced } = sectorAllocation(holdings, loadCache());
+  const [open, setOpen] = useState<Open>();
+  const { values, shares, parts, ranked, total, outside, unknown, unknownShare, unidentified, unplaced, mixed, mixedShare, mixedParts, spread } = sectorAllocation(holdings, loadCache());
   const chosen = new Map(holdings.filter((h) => h.sector).map((h) => [h.symbol, h.sector!]));
   if (!total) return <Text size="sm">Add prices to your stocks and stock funds to see their sectors.</Text>;
 
@@ -35,9 +39,10 @@ export default function SectorAllocation({ holdings, limit, provider, onSector }
   const color = (s: Sector) => (named.includes(s) ? `var(--category-${named.indexOf(s) + 1})` : values[s] ? OTHERS : 'transparent');
   const slices = [
     ...held.map((s) => ({ name: s, value: shares[s] * 100, color: color(s) })),
+    ...(mixed > 0.005 ? [{ name: MIXED_FUNDS, value: mixedShare * 100, color: MIXED_COLOR }] : []),
     ...(unknown > 0.005 ? [{ name: NOT_IDENTIFIED, value: unknownShare * 100, color: UNKNOWN }] : []),
   ];
-  const toggle = (s: Sector | typeof NOT_IDENTIFIED) => setOpen(open === s ? undefined : s);
+  const toggle = (s: Open) => setOpen(open === s ? undefined : s);
   const heavy = held.filter((s) => shares[s] >= heavySector(limit));
 
   return (
@@ -62,7 +67,7 @@ export default function SectorAllocation({ holdings, limit, provider, onSector }
           pieProps={{
             cursor: 'pointer',
             onClick: (slice: { name?: string }) => {
-              const sector = [...held, NOT_IDENTIFIED].find((s) => s === slice.name) as Sector | typeof NOT_IDENTIFIED | undefined;
+              const sector = [...held, MIXED_FUNDS, NOT_IDENTIFIED].find((s) => s === slice.name) as Open | undefined;
               if (sector) toggle(sector);
             },
           }}
@@ -78,6 +83,17 @@ export default function SectorAllocation({ holdings, limit, provider, onSector }
               </UnstyledButton>
             </Group>
           ))}
+          {(mixed > 0.005 || spread.length > 0) && (
+            <Group component="li" gap="xs" wrap="nowrap">
+              <ColorSwatch color={mixed > 0.005 ? MIXED_COLOR : 'transparent'} size={12} withShadow={false} />
+              <UnstyledButton aria-expanded={open === MIXED_FUNDS} onClick={() => toggle(MIXED_FUNDS)}>
+                <Text size="sm" fw={open === MIXED_FUNDS ? 700 : undefined}>
+                  {MIXED_FUNDS} <b>{pct(mixedShare)}</b> {mixed > 0.005 ? `(${money(mixed)})` : ''}
+                  {spread.length > 0 && `, ${spread.length} split above`}
+                </Text>
+              </UnstyledButton>
+            </Group>
+          )}
           {unknown > 0.005 && (
             <Group component="li" gap="xs" wrap="nowrap">
               <ColorSwatch color={UNKNOWN} size={12} withShadow={false} />
@@ -90,7 +106,9 @@ export default function SectorAllocation({ holdings, limit, provider, onSector }
           )}
         </Stack>
       </Group>
-      {open === NOT_IDENTIFIED ? (
+      {open === MIXED_FUNDS ? (
+        <MixedFunds parts={mixedParts} spread={spread} chosen={chosen} onSector={onSector} />
+      ) : open === NOT_IDENTIFIED ? (
         <Unidentified parts={unplaced} chosen={chosen} onSector={onSector} />
       ) : open ? (
         <SectorDetail

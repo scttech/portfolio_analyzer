@@ -77,6 +77,9 @@ comes from Alpha Vantage, or roughly from the industry code Massive gives, so a 
 different sector than an index would put them. Bonds and cash are left out. Choose a sector to see what you hold in it, including each fund's slice, and some widely
 held sector funds and companies (from your fund family if you set one). They are examples, not recommendations.
 
+**Mixed sector funds:** a fund the lookups describe is split by its sectors, which follow the fund as it changes. For
+one they cannot describe, choose **Mixed sector fund** to give it its own slice. The list shows both kinds.
+
 **Not identified** lists the money with no sector. Choose a sector there for a holding, or change a stock's sector in
 its sector's list; your choice applies in every portfolio and beats the lookups. Choosing one for a fund puts the
 whole fund in that sector.

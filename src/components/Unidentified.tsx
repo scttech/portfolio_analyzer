@@ -1,14 +1,14 @@
 import { Paper, Stack, Text, Title } from '@mantine/core';
 import { money, percent } from '../format';
-import type { Part, Sector } from '../lib/sectors';
+import type { Part, SectorChoice } from '../lib/sectors';
 import DataTable from './DataTable';
 import SectorSelect from './SectorSelect';
 import SymbolLink from './SymbolLink';
 
 interface Props {
   parts: Part[];
-  chosen: Map<string, Sector>;
-  onSector?: (symbol: string, sector: Sector | undefined) => void;
+  chosen: Map<string, SectorChoice>;
+  onSector?: (symbol: string, sector: SectorChoice | undefined) => void;
 }
 
 /** The money no sector has been found for, with a way to say where it belongs. */
@@ -21,7 +21,8 @@ export default function Unidentified({ parts, chosen, onSector }: Props) {
         </Title>
         <Text size="sm">
           No lookup has given a sector for this money. Fetch everything on the Data tab may find some; otherwise choose
-          one yourself. A choice applies to the whole holding, so leave a fund that spreads across sectors as it is.
+          one yourself. A choice applies to the whole holding; for a fund that spreads across sectors, choose Mixed sector
+          fund.
         </Text>
         <DataTable
           rows={parts}
@@ -35,7 +36,7 @@ export default function Unidentified({ parts, chosen, onSector }: Props) {
             },
             { label: 'No sector', right: true, value: (p) => p.amount, cell: (p) => money(p.amount) },
             ...(onSector
-              ? [{ label: 'Sector', cell: (p: Part) => <SectorSelect symbol={p.symbol} value={chosen.get(p.symbol)} onChange={onSector} /> }]
+              ? [{ label: 'Sector', cell: (p: Part) => <SectorSelect fund={p.kind === 'fund'} symbol={p.symbol} value={chosen.get(p.symbol)} onChange={onSector} /> }]
               : []),
           ]}
         />

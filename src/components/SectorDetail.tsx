@@ -9,7 +9,7 @@ import { failureMessage, lookupSession, requestBudget, STORAGE_FULL } from '../l
 import { lookupProfiles } from '../lib/lookThrough';
 import { isFresh, loadCache } from '../lib/market';
 import { usage } from '../lib/usage';
-import { PICKS, sectorFunds, type Part, type Sector } from '../lib/sectors';
+import { PICKS, sectorFunds, type Part, type Sector, type SectorChoice } from '../lib/sectors';
 import DataTable from './DataTable';
 import SectorSelect from './SectorSelect';
 import SymbolLink from './SymbolLink';
@@ -22,8 +22,8 @@ interface Props {
   owned: string[];
   provider?: Provider;
   /** Sectors you have chosen, by symbol. */
-  chosen?: Map<string, Sector>;
-  onSector?: (symbol: string, sector: Sector | undefined) => void;
+  chosen?: Map<string, SectorChoice>;
+  onSector?: (symbol: string, sector: SectorChoice | undefined) => void;
 }
 
 const RANKED = 10;
@@ -94,7 +94,7 @@ export default function SectorDetail({ sector, parts, value, owned, provider, ch
                       cell: (p: Part) =>
                         // A fund spreads over many sectors, so only a choice of yours can be changed.
                         p.kind === 'stock' || chosen?.has(p.symbol) ? (
-                          <SectorSelect symbol={p.symbol} value={chosen?.get(p.symbol)} onChange={onSector} />
+                          <SectorSelect fund={p.kind === 'fund'} symbol={p.symbol} value={chosen?.get(p.symbol)} onChange={onSector} />
                         ) : null,
                     },
                   ]

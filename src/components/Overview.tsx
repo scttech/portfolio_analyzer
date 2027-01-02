@@ -6,7 +6,7 @@ import type { Profile } from '../lib/allocation';
 import { loadCache } from '../lib/market';
 import { overview, type Check, type Status } from '../lib/overview';
 import type { Category } from '../lib/categories';
-import type { Sector } from '../lib/sectors';
+import type { SectorChoice } from '../lib/sectors';
 import type { Holding } from '../lib/types';
 import Summary from './Summary';
 
@@ -18,7 +18,7 @@ interface Props {
   profile: Profile;
   account?: AccountType;
   onOpen: (tab: Check['tab'] | 'categories') => void;
-  onSector?: (symbol: string, sector: Sector | undefined) => void;
+  onSector?: (symbol: string, sector: SectorChoice | undefined) => void;
   onCategory?: (symbol: string, category: Category | undefined) => void;
 }
 

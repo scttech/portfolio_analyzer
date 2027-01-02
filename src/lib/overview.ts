@@ -104,10 +104,13 @@ function incomeCheck(holdings: Holding[]): Check | undefined {
 }
 
 function sectorCheck(holdings: Holding[], profile: Profile, cache: MarketCache): Check | undefined {
-  const { shares, ranked, total, unknownShare } = sectorAllocation(holdings, cache);
+  const { shares, ranked, total, unknownShare, mixedShare } = sectorAllocation(holdings, cache);
   if (!total) return undefined;
   const base = { title: 'Sectors', tab: 'exposure' } as const;
-  const gap = unknownShare > 0.005 ? ` ${whole(unknownShare)} of your stock money has no sector yet.` : '';
+  const gap = [
+    unknownShare > 0.005 ? ` ${whole(unknownShare)} of your stock money has no sector yet.` : '',
+    mixedShare > 0.005 ? ` ${whole(mixedShare)} is in mixed sector funds with no breakdown.` : '',
+  ].join('');
   const limit = heavySector(profile.sectorLimit);
   const heavy = ranked.filter((s) => shares[s] >= limit);
   if (heavy.length) {
@@ -117,7 +120,7 @@ function sectorCheck(holdings: Holding[], profile: Profile, cache: MarketCache):
   // With this much unplaced, a sector could be over the line without showing it.
   return {
     ...base,
-    status: unknownShare > 0.1 ? 'unknown' : 'ok',
+    status: unknownShare + mixedShare > 0.1 ? 'unknown' : 'ok',
     detail: `No sector found at ${whole(limit)} or more of your stock money.${gap}`,
   };
 }

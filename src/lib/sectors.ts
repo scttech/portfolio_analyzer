@@ -19,6 +19,11 @@ export const SECTORS = [
 ] as const;
 export type Sector = (typeof SECTORS)[number];
 
+/** What you call a fund that spreads across sectors, when no lookup says how. */
+export const MIXED = 'Mixed sector fund';
+export type SectorChoice = Sector | typeof MIXED;
+export const SECTOR_CHOICES: SectorChoice[] = [...SECTORS, MIXED];
+
 /** The percent of your stock money in one sector at which it is pointed out, unless you choose another. */
 export const SECTOR_LIMIT = 25;
 
@@ -174,6 +179,11 @@ export function sectorAllocation(holdings: Holding[], cache: MarketCache) {
   /** The money with no sector, by holding. */
   const unplaced: Part[] = [];
   let unknown = 0;
+  /** Money in funds you call mixed that no lookup has split. */
+  const mixedParts: Part[] = [];
+  let mixed = 0;
+  /** Funds the lookups do split, with the sector they hold most of. */
+  const spread: { symbol: string; amount: number; largest: Sector; of: number }[] = [];
   const chosen = new Map(holdings.filter((h) => h.sector).map((h) => [h.symbol, h.sector!]));
   /** Bonds and cash, which belong to no sector. */
   let outside = 0;
@@ -187,13 +197,15 @@ export function sectorAllocation(holdings: Holding[], cache: MarketCache) {
     }
     total += p.value;
     let placed = 0;
+    const found: [Sector, number][] = [];
     const place = (sector: Sector, amount: number) => {
       values[sector] += amount;
       placed += amount;
+      if (amount > 0) found.push([sector, amount]);
       if (amount > 0) parts[sector].push({ symbol: p.symbol, kind: p.kind === 'stock' ? 'stock' : 'fund', amount, of: amount / p.value });
     };
     const yours = chosen.get(p.symbol);
-    if (yours) {
+    if (yours && yours !== MIXED) {
       place(yours, p.value);
     } else if (p.kind === 'stock') {
       const sector = companySector(cache[p.symbol]) ?? (category === 'reit' ? 'Real estate' : undefined);
@@ -209,8 +221,19 @@ export function sectorAllocation(holdings: Holding[], cache: MarketCache) {
       if (!placed && only) place(only, p.value);
     }
     // A fund's weights may fall a little short of the whole; only name it when most is missing.
-    if (p.value - placed > p.value / 2) unidentified.push(p.symbol);
+    if (yours !== MIXED && p.value - placed > p.value / 2) unidentified.push(p.symbol);
     const left = Math.max(p.value - placed, 0);
+    if (p.kind === 'fund' && found.length > 1) {
+      const [largest, amount] = found.reduce((a, b) => (b[1] > a[1] ? b : a));
+      spread.push({ symbol: p.symbol, amount: p.value, largest, of: amount / p.value });
+    }
+    if (yours === MIXED) {
+      if (left > p.value * 0.02) {
+        mixedParts.push({ symbol: p.symbol, kind: 'fund', amount: left, of: left / p.value });
+        mixed += left;
+      }
+      continue;
+    }
     // Pennies left over from a fund's rounded weights are not worth listing.
     if (left > p.value * 0.02) unplaced.push({ symbol: p.symbol, kind: p.kind === 'stock' ? 'stock' : 'fund', amount: left, of: left / p.value });
     unknown += left;
@@ -218,8 +241,10 @@ export function sectorAllocation(holdings: Holding[], cache: MarketCache) {
 
   for (const s of SECTORS) parts[s].sort((a, b) => b.amount - a.amount);
   unplaced.sort((a, b) => b.amount - a.amount);
+  mixedParts.sort((a, b) => b.amount - a.amount);
+  spread.sort((a, b) => b.amount - a.amount);
   const shares = Object.fromEntries(SECTORS.map((s) => [s, total ? values[s] / total : 0])) as Record<Sector, number>;
   /** Largest first, then in the usual order. */
   const ranked = [...SECTORS].sort((a, b) => values[b] - values[a]);
-  return { values, shares, parts, ranked, total, outside, unknown, unknownShare: total ? unknown / total : 0, unidentified, unplaced };
+  return { values, shares, parts, ranked, total, outside, unknown, unknownShare: total ? unknown / total : 0, unidentified, unplaced, mixed, mixedShare: total ? mixed / total : 0, mixedParts, spread };
 }

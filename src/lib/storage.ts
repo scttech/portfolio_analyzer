@@ -1,7 +1,7 @@
 import { isAccountType } from './accounts';
 import { CATEGORY_KEYS } from './categories';
 import { newPortfolio } from './portfolio';
-import { SECTORS } from './sectors';
+import { SECTOR_CHOICES } from './sectors';
 import type { AppData, Holding, Portfolio, Snapshot } from './types';
 
 // Prefixed because every project site under one github.io account shares local storage.
@@ -30,7 +30,7 @@ function isHolding(v: unknown): v is Holding {
     optionalBoolean(v.cash) &&
     optionalBoolean(v.stock) &&
     optionalBoolean(v.foundStock) &&
-    (v.sector === undefined || SECTORS.some((s) => s === v.sector)) &&
+    (v.sector === undefined || SECTOR_CHOICES.some((s) => s === v.sector)) &&
     (v.found === undefined || CATEGORY_KEYS.some((k) => k === v.found)) &&
     optionalNumber(v.targetAmount) &&
     (v.category === undefined || CATEGORY_KEYS.some((k) => k === v.category)) &&

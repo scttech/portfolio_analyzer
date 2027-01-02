@@ -1,20 +1,22 @@
 import { NativeSelect } from '@mantine/core';
-import { SECTORS, type Sector } from '../lib/sectors';
+import { SECTOR_CHOICES, SECTORS, type SectorChoice } from '../lib/sectors';
 
 interface Props {
   symbol: string;
   /** Your choice, if you have made one. */
-  value?: Sector;
-  onChange: (symbol: string, sector: Sector | undefined) => void;
+  value?: SectorChoice;
+  onChange: (symbol: string, sector: SectorChoice | undefined) => void;
+  /** Only a fund can be a mix. */
+  fund?: boolean;
 }
 
-export default function SectorSelect({ symbol, value, onChange }: Props) {
+export default function SectorSelect({ symbol, value, onChange, fund }: Props) {
   return (
     <NativeSelect
       aria-label={`Sector for ${symbol}`}
       value={value ?? ''}
-      onChange={(e) => onChange(symbol, (e.currentTarget.value || undefined) as Sector | undefined)}
-      data={[{ value: '', label: 'Automatic' }, ...SECTORS]}
+      onChange={(e) => onChange(symbol, (e.currentTarget.value || undefined) as SectorChoice | undefined)}
+      data={[{ value: '', label: 'Automatic' }, ...(fund ? SECTOR_CHOICES : SECTORS)]}
     />
   );
 }

@@ -53,6 +53,17 @@ describe('sectors', () => {
     expect(after.unplaced).toEqual([]);
   });
 
+  it('keeps mixed funds apart, unless a lookup can split them', () => {
+    const mix = { sector: 'Mixed sector fund' as const, stock: false };
+    const a = sectorAllocation([h('ODD', 40, mix), h('VTI', 100, mix), h('MSFT', 60)], cache);
+    expect(a.mixed).toBe(40);
+    expect(a.unknown).toBe(0);
+    expect(a.unidentified).toEqual([]);
+    expect(a.mixedParts.map((p) => p.symbol)).toEqual(['ODD']);
+    expect(a.values).toMatchObject({ Technology: 90, 'Health care': 70 });
+    expect(a.spread).toEqual([{ symbol: 'VTI', amount: 100, largest: 'Health care', of: 0.7 }]);
+  });
+
   it('offers funds from your family, or the common ones', () => {
     expect(sectorFunds('Energy', 'fidelity')).toEqual(['FENY']);
     expect(sectorFunds('Energy')).toEqual(['XLE', 'VDE', 'FENY']);

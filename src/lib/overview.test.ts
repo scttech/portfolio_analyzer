@@ -96,6 +96,17 @@ describe('overview', () => {
     expect(checks.at(-1)!.status).toBe('ok');
   });
 
+  it('flags the same fund pairs as What you own', () => {
+    const cache: MarketCache = {
+      VTI: { profile: profile(0.0003, [['AAPL', 0.5, 'APPLE']]) },
+      VOO: { profile: profile(0.0003, [['AAPL', 0.5, 'APPLE']]) },
+    };
+    const found = overview([h('VTI'), h('VOO')], {}, cache, now).checks.find((c) => c.title === 'Duplicate funds');
+    expect(found).toMatchObject({ status: 'attention', detail: 'Largely the same: VTI and VOO (50%).' });
+    const stricter = overview([h('VTI'), h('VOO')], { overlapLimit: 60 }, cache, now).checks;
+    expect(stricter.find((c) => c.title === 'Duplicate funds')?.status).toBe('ok');
+  });
+
   it('reports drift from the suggested mix', () => {
     const answers = { goal: 'income', horizon: 'long', risk: 'medium' } as const;
     const mix = overview([h('VTI')], answers, {}, now).checks.find((c) => c.title === 'Target mix')!;

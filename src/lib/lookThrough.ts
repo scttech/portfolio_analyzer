@@ -118,8 +118,15 @@ export function exposure(list: Position[]) {
   };
 }
 
+/** The percent two funds must share to count as largely the same, unless you choose another. */
+export const OVERLAP_LIMIT = 40;
+
+/** Your limit as a fraction. Anything that is not a sensible percent gives the usual one. */
+export const duplicateOverlap = (percent: number | undefined) =>
+  (percent !== undefined && percent > 0 && percent <= 100 ? percent : OVERLAP_LIMIT) / 100;
+
 /** Pairs of your funds that largely hold the same things, most alike first. */
-export function duplicates(list: Position[], atLeast = 0.4) {
+export function duplicates(list: Position[], atLeast = duplicateOverlap(undefined)) {
   const funds = list.filter((p) => p.profile?.holdings.length && p.kind === 'fund');
   return funds
     .flatMap((a, i) =>

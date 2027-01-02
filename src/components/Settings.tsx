@@ -5,6 +5,7 @@ import type { Profile } from '../lib/allocation';
 import { NO_CATEGORY_OPTIONS, PROVIDER_OPTIONS } from '../lib/categories';
 import { loadApiKey, loadMassiveKey, storeApiKey, storeMassiveKey } from '../lib/apiKey';
 import { autoFetch, setAutoFetch } from '../lib/fetchAll';
+import { OVERLAP_LIMIT } from '../lib/lookThrough';
 import { SECTOR_LIMIT } from '../lib/sectors';
 import { jobState, subscribe } from '../lib/historyJob';
 import type { AppData } from '../lib/types';
@@ -132,6 +133,18 @@ export default function Settings({ profile, onProfile, lastBackup, onDownload, o
           placeholder={`${SECTOR_LIMIT}%`}
           defaultValue={profile.sectorLimit ?? SECTOR_LIMIT}
           onChange={(v) => onProfile({ ...profile, sectorLimit: typeof v === 'number' ? v : undefined })}
+        />
+        <NumberInput
+          label="Call two funds duplicates when they share"
+          description={`Used by the Overview and What you own. ${OVERLAP_LIMIT}% if left empty.`}
+          suffix="%"
+          min={1}
+          max={100}
+          allowNegative={false}
+          clampBehavior="blur"
+          placeholder={`${OVERLAP_LIMIT}%`}
+          defaultValue={profile.overlapLimit ?? OVERLAP_LIMIT}
+          onChange={(v) => onProfile({ ...profile, overlapLimit: typeof v === 'number' ? v : undefined })}
         />
       </Section>
       <Divider />

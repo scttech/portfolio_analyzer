@@ -79,7 +79,7 @@ different sector than an index would put them. Bonds and cash are left out.
 ## What you own and fees
 
 The What you own tab adds up the companies inside your funds with the stocks you hold directly, lists funds that
-largely duplicate each other, and totals yearly fund fees. It costs one request per fund, reused for 30 days.
+largely duplicate each other (sharing 40% or more, which you can change in Settings), and totals yearly fund fees. It costs one request per fund, reused for 30 days.
 
 ## Target mix
 

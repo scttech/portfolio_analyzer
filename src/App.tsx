@@ -491,7 +491,7 @@ export default function App() {
           </View>
           <View retryOn={retryOn} value="exposure">
             <Suspense fallback={<Text>Loading…</Text>}>
-              {tab === 'exposure' && active && <Exposure key={active.id} holdings={active.holdings} />}
+              {tab === 'exposure' && active && <Exposure key={active.id} holdings={active.holdings} overlapLimit={data.profile?.overlapLimit} />}
             </Suspense>
           </View>
           <View retryOn={retryOn} value="risk">

@@ -6,7 +6,7 @@ import DataTable from './DataTable';
 import LimitNote from './LimitNote';
 import SymbolLink from './SymbolLink';
 import { loadApiKey } from '../lib/apiKey';
-import { duplicates, exposure, fees, fundsToFetch, lookupProfiles, positions } from '../lib/lookThrough';
+import { duplicateOverlap, duplicates, exposure, fees, fundsToFetch, lookupProfiles, positions } from '../lib/lookThrough';
 import { loadCache } from '../lib/market';
 import type { Holding } from '../lib/types';
 import { DAILY_LIMIT, usage } from '../lib/usage';
@@ -32,7 +32,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
-export default function Exposure({ holdings }: { holdings: Holding[] }) {
+export default function Exposure({ holdings, overlapLimit }: { holdings: Holding[]; overlapLimit?: number }) {
   const [cache, setCache] = useState(loadCache);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -73,7 +73,8 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
 
   const e = exposure(list);
   const fee = fees(list);
-  const pairs = duplicates(list);
+  const atLeast = duplicateOverlap(overlapLimit);
+  const pairs = duplicates(list, atLeast);
   const share = (n: number) => percent(e.total ? n / e.total : 0);
   const top10 = e.companies.slice(0, 10).reduce((s, c) => s + c.total, 0);
   const noData = list.filter((p) => p.kind === 'fund' && p.profile === null).map((p) => p.symbol);
@@ -188,7 +189,7 @@ export default function Exposure({ holdings }: { holdings: Holding[] }) {
             Funds that largely duplicate each other
           </Title>
           <Text size="sm" c="dimmed" mb="sm">
-            Pairs sharing 40% or more. Holding both adds less variety than it seems. Check taxes before selling either,
+            Pairs sharing {percent(atLeast, 0)} or more. Holding both adds less variety than it seems. Check taxes before selling either,
             and compare them on the Compare tab.
           </Text>
           <DataTable

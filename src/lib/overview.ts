@@ -6,7 +6,7 @@ import { dividendRecord } from './dividendGrowth';
 import { isStock } from './funds';
 import { heavySector, sectorAllocation } from './sectors';
 import { safety } from './safety';
-import { duplicates, exposure, fees, positions } from './lookThrough';
+import { duplicateOverlap, duplicates, exposure, fees, positions } from './lookThrough';
 import type { MarketCache } from './market';
 import { summarize } from './portfolio';
 import { MARKET, portfolioRisk } from './portfolioRisk';
@@ -15,7 +15,6 @@ import type { Holding } from './types';
 export const LIMITS = {
   /** Points a category may sit from its target. */
   drift: 10,
-  overlap: 0.6,
   expenseRatio: 0.005,
   oneCompany: 0.1,
   /** Share of dividend income from a single stock. */
@@ -217,7 +216,7 @@ export function overview(holdings: Holding[], profile: Profile, cache: MarketCac
   }
 
   if (funds.length > 1) {
-    const pairs = duplicates(held, LIMITS.overlap).map((p) => `${p.a.symbol} and ${p.b.symbol} (${whole(p.weight)})`);
+    const pairs = duplicates(held, duplicateOverlap(profile.overlapLimit)).map((p) => `${p.a.symbol} and ${p.b.symbol} (${whole(p.weight)})`);
     checks.push({
       title: 'Duplicate funds',
       tab: 'exposure',
